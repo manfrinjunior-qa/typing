@@ -1,0 +1,148 @@
+// Modelo de dados do Teclar — ver docs/plan.md, seção 6.
+// Restrições que o Prisma não expressa (índices parciais, CHECK) estão na migração SQL inicial.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Papel {
+  ALUNO
+  DONO
+}
+
+enum TipoLicao {
+  TECLAS
+  PALAVRAS
+  FRASES
+  TEXTO_LIVRE
+  DESAFIO_TEMPO
+}
+
+enum StatusLicao {
+  RASCUNHO
+  PUBLICADA
+  ARQUIVADA
+}
+
+model Usuario {
+  id           String    @id @default(uuid()) @db.Uuid
+  nome         String
+  email        String    @unique
+  senhaHash    String
+  papel        Papel     @default(ALUNO)
+  criadoEm     DateTime  @default(now())
+  ultimoAcesso DateTime?
+
+  sessoes    Sessao[]
+  tokens     TokenRecuperacao[]
+  tentativas Tentativa[]
+}
+
+model Sessao {
+  // id = SHA-256 do token do cookie; o token em si nunca é gravado
+  id        String   @id
+  usuarioId String   @db.Uuid
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  expiraEm  DateTime
+  criadoEm  DateTime @default(now())
+
+  @@index([usuarioId])
+}
+
+model TokenRecuperacao {
+  id        String    @id @default(uuid()) @db.Uuid
+  usuarioId String    @db.Uuid
+  usuario   Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiraEm  DateTime
+  usadoEm   DateTime?
+  criadoEm  DateTime  @default(now())
+
+  @@index([usuarioId])
+}
+
+model Nivel {
+  id          String    @id @default(uuid()) @db.Uuid
+  nome        String
+  descricao   String?
+  ordem       Int
+  arquivadoEm DateTime?
+  criadoEm    DateTime  @default(now())
+  licoes      Licao[]
+  // unicidade de ordem entre ativos: índice parcial na migração SQL
+}
+
+model Licao {
+  id               String      @id @default(uuid()) @db.Uuid
+  nivelId          String      @db.Uuid
+  nivel            Nivel       @relation(fields: [nivelId], references: [id])
+  titulo           String
+  tipo             TipoLicao
+  ordem            Int
+  conteudo         String // variações separadas por linha em branco
+  teclasFoco       String[]
+  metaPpm          Int
+  metaPrecisao     Int
+  tempoLimiteS     Int?
+  exigeAnterior    Boolean     @default(true)
+  mostraTeclado    Boolean     @default(true)
+  permiteBackspace Boolean     @default(false)
+  status           StatusLicao @default(RASCUNHO)
+  versao           Int         @default(1)
+  criadoEm         DateTime    @default(now())
+  atualizadoEm     DateTime    @updatedAt
+  tentativas       Tentativa[]
+
+  @@index([nivelId, status])
+  // (nivelId, ordem) única entre as não arquivadas: índice parcial na migração SQL
+}
+
+model Tentativa {
+  id             String   @id @db.Uuid // UUID gerado no cliente (idempotência)
+  usuarioId      String   @db.Uuid
+  usuario        Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  licaoId        String   @db.Uuid
+  licao          Licao    @relation(fields: [licaoId], references: [id])
+  licaoVersao    Int
+  variacao       Int
+  textoUsado     String
+  metaPpm        Int
+  metaPrecisao   Int
+  duracaoMs      Int
+  toquesTotal    Int
+  toquesCorretos Int
+  erros          Int
+  ppm            Decimal  @db.Decimal(6, 2)
+  precisao       Decimal  @db.Decimal(5, 2)
+  errosPorTecla  Json
+  aprovada       Boolean
+  estrelas       Int
+  registroToques Json? // apagável após 90 dias (P-10)
+  criadoEm       DateTime @default(now())
+
+  @@index([usuarioId, licaoId, criadoEm])
+  @@index([usuarioId, criadoEm])
+}
+
+model AuditoriaConteudo {
+  id         String   @id @default(uuid()) @db.Uuid
+  usuarioId  String   @db.Uuid
+  entidade   String // "Nivel" | "Licao"
+  entidadeId String   @db.Uuid
+  acao       String // criar | editar | publicar | arquivar | reordenar | duplicar | desarquivar
+  criadoEm   DateTime @default(now())
+
+  @@index([entidade, entidadeId])
+}
+
+// Janela fixa de rate limit compartilhada entre instâncias (plan ADR-05, risco R-04)
+model RateLimit {
+  chave     String   @id
+  contagem  Int
+  janelaFim DateTime
+}

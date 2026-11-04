@@ -1,0 +1,63 @@
+# T004 — lint → tipos → testes (unidade + integração com Postgres) → build → E2E.
+# Qualquer passo que falhar bloqueia o PR.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: teclar
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/teclar
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/teclar_test
+      APP_URL: http://localhost:3000
+      CADASTRO_ABERTO: "true"
+      EMAIL_PROVIDER: console
+      SEED_DONO_EMAIL: dono@teclar.local
+      SEED_DONO_SENHA: senha-da-ci-123
+      SEED_DONO_NOME: Dono CI
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Auditoria de dependências de produção
+        run: npm audit --omit=dev --audit-level=high
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - name: Banco de testes
+        run: PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE teclar_test"
+      - run: npm run test:integration
+      - name: Banco de E2E (migração + seed de exemplo)
+        run: npm run db:deploy && npm run seed -- --exemplo
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
