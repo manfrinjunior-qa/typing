@@ -6,6 +6,8 @@ type Props = {
   teclasFoco: string[];
   /** Próximo caractere esperado, ou null */
   proximo: string | null;
+  /** Ids das teclas já conquistadas (página inicial do aluno) */
+  acesas?: ReadonlySet<string>;
 };
 
 const MAO_ESQUERDA = new Set(["mindinho-esq", "anelar-esq", "medio-esq", "indicador-esq"]);
@@ -23,11 +25,11 @@ export function teclasDestacadas(proximo: string | null): Set<string> {
   return ids;
 }
 
-function TecladoBase({ teclasFoco, proximo }: Props) {
+function TecladoBase({ teclasFoco, proximo, acesas }: Props) {
   const foco = new Set(teclasFoco.map((c) => teclaDoCaractere(c)?.id).filter((x): x is string => !!x));
   const proximas = teclasDestacadas(proximo);
   const classe = (t: Tecla) =>
-    ["tecla", t.controle && "tecla--controle", proximas.has(t.id) ? "tecla--proxima" : foco.has(t.id) && "tecla--foco"]
+    ["tecla", t.controle && "tecla--controle", proximas.has(t.id) ? "tecla--proxima" : foco.has(t.id) && "tecla--foco", acesas?.has(t.id) && "tecla--acesa"]
       .filter(Boolean)
       .join(" ");
 
@@ -42,6 +44,7 @@ function TecladoBase({ teclasFoco, proximo }: Props) {
               className={classe(t)}
               style={{ "--largura": t.largura ?? 1 } as React.CSSProperties}
               data-tecla={t.id}
+              data-dedo={t.dedo}
             >
               {t.rotulo}
               {t.marcaBase && <span className="tecla__marca" />}

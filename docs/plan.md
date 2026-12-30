@@ -426,10 +426,10 @@ Next.js 16.4 · React 19.3 · TypeScript 6 (strict + `noUncheckedIndexedAccess`)
 ### 17.3 Verificação
 | Suíte | Resultado |
 |---|---|
-| Unidade (`npm test`) | 69 testes: motor (incl. propriedades com fast-check), teclado ABNT2, desbloqueio, sequência de dias, fila offline |
-| Integração (`npm run test:integration`) | 94 testes contra Postgres real, incluindo a matriz papel × rota (T061) com 49 casos |
-| E2E (`npm run test:e2e`) | 10 testes no Chromium: fluxo principal, AC-013–016, AC-022 (rede derrubada), AC-031, pré-visualização, axe sem violações sérias/críticas, AC-030, desempenho |
-| `npm audit --omit=dev` | 0 vulnerabilidades em dependências de produção. Há avisos moderados/altos só em ferramentas de desenvolvimento (cadeia do ESLint) |
+| Unidade (`npm test`) | 76 testes: motor (incl. propriedades com fast-check), teclado ABNT2, desbloqueio, sequência de dias, fila offline, e-mail |
+| Integração (`npm run test:integration`) | 95 testes contra Postgres real, incluindo a matriz papel × rota (T061) com 49 casos e a retenção de 90 dias |
+| E2E (`npm run test:e2e`) | 13 testes no Chromium: fluxo principal, AC-013–016, AC-022 (rede derrubada), AC-031, pré-visualização e teste do dono, CSP com nonce, axe sem violações sérias/críticas, AC-030, desempenho |
+| `npm audit --omit=dev` | 0 vulnerabilidades (30/12/2026), também sem `--omit=dev`. `overrides` no `package.json` força `effect` e `mysql2` corrigidos, trazidos pelo Prisma 7; remover quando o Prisma os atualizar |
 
 ### 17.4 Desempenho medido (T065, RNF-04)
 Texto de 2.000 caracteres, 300 toques reais no Chromium headless, medidos pela Event Timing API:
@@ -439,8 +439,63 @@ Texto de 2.000 caracteres, 300 toques reais no Chromium headless, medidos pela E
 O trabalho por toque cabe com folga em um quadro, mas a meta "feedback no mesmo quadro" **não foi demonstrada** no headless, onde a apresentação fica alinhada ao vsync. Próximo passo: medir em hardware real (T065 continua no roteiro manual). Se confirmar, a otimização candidata é renderizar só as linhas visíveis do texto em vez dos 2.000 `<span>`.
 
 ### 17.5 Pendências técnicas conhecidas
-- **CSP com `'unsafe-inline'`** em `script-src`: exigido pelos scripts inline do Next sem nonce. Migrar para nonce exige renderização dinâmica em todas as páginas.
+- **CSP:** `script-src` usa nonce por requisição (`proxy.ts`), por isso todas as páginas são dinâmicas. `style-src` mantém `'unsafe-inline'` por causa dos atributos `style` do React.
 - **IP do rate limit** vem de `X-Forwarded-For`: a hospedagem precisa sobrescrever esse cabeçalho, ou ele pode ser forjado.
-- **Retenção de `registroToques` (P-10, 90 dias)** e limpeza de `RateLimit`/sessões vencidas: as funções existem (`limparVencidos`), mas o agendamento depende da hospedagem.
+- **Retenção de `registroToques` (P-10, 90 dias)** e limpeza de `RateLimit`/sessões vencidas: `npm run manutencao` faz tudo; falta agendar uma execução diária na hospedagem escolhida.
 - **E-mail:** Resend implementado atrás de `EMAIL_PROVIDER`; fornecedor ainda não escolhido (T050).
 - **Acentos com tecla morta:** testados por simulação de `KeyboardEvent.key`; o roteiro manual em Windows/macOS/Linux (T064) continua pendente.
+
+## 18. Módulo de Músicas
+
+Especificação: [`spec-musicas.md`](spec-musicas.md) (RF-016 a RF-029, AC-032 a AC-055).
+
+### 18.1 Escopo desta entrega
+Entra tudo o que não depende de arquivos de mídia. Áudio, capa, sincronização e o modo "Seguir a música" (RF-019, RF-027, RNF-M1, M2, M3 e M5) **aguardam a DM-03** e a escolha do armazenamento. Enquanto isso, toda música se comporta como "sem áudio": só "No meu tempo" (AC-038).
+
+A especificação supõe alunos com conta, e a plataforma está aberta, sem contas (`CADASTRO_ABERTO=false`). Os dois casos são atendidos:
+
+| | Visitante (padrão atual) | Conta de aluno (`CADASTRO_ABERTO=true`) |
+|---|---|---|
+| Resultado | calculado e guardado no navegador | recalculado e gravado no servidor (ADR-04) |
+| Continuar de onde parou | navegador | tabela `ProgressoMusica` |
+| "Liberar a partir de" | aplicado no cartão do menu, pelo progresso local | aplicado também no servidor (403) |
+
+### 18.2 Componentes
+| Componente | Responsabilidade |
+|---|---|
+| `src/typing-engine/sessao-musica.ts` | Módulo puro: linhas, etapas (original, tradução), modos, refrão, sem acento, métricas por etapa e replay. Usa `aplicar`, `calcularPpm`, `calcularPrecisao`, `aprovou` e `estrelas` do motor; não tem fórmula própria |
+| `src/lib/musica.ts` | Gêneros, rótulos e limites usados no navegador e no servidor |
+| `src/server/validation/musica.ts` | Esquema Zod do cadastro, regras de publicação e corpo da tentativa |
+| `src/server/services/musicas.ts` | Cadastro, posicionamento, estados, direitos e auditoria |
+| `src/server/services/praticaMusica.ts` | Menu, acesso, progresso e tentativa |
+| `FormMusica`, `MenuMusicas`, `PraticaMusica`, `ResultadoMusica` | Telas |
+| `server/storage`, `PlayerSincronizado` | Não criados: aguardam a DM-03 |
+
+### 18.3 Decisões
+- **Uma música, um cadastro (RF-017).** Na trilha, a música é uma `Licao` do tipo `MUSICA` com `musicaId`, criada e mantida pelo cadastro da música: título, metas e status são copiados dela. Tirar a música da trilha arquiva a lição, para não perder histórico. As ações de conteúdo na lista de lições levam ao cadastro da música.
+- **Progresso compartilhado (PM-01).** A tentativa guarda `musicaId` e, se a música estiver na trilha, também `licaoId`. Quando uma música entra na trilha depois, as tentativas antigas são ligadas à lição. `Tentativa.licaoId` passou a aceitar nulo por isso.
+- **Continuar guarda os toques das linhas concluídas**, não só o número da linha. Assim o resultado cobre a música inteira, e ninguém é aprovado digitando só a última linha.
+- **Sem acento (RF-018)** é resolvido antes do motor: a tecla sem acento vira a esperada. Vale para a letra e para a tradução.
+- **Metas em duas precisões (PM-03):** aprovação e estrelas usam a menor das duas.
+- **O modo bilíngue escolhido** fica no navegador, também para quem tem conta.
+
+### 18.4 API
+Rotas em [`api.md`](api.md), seções "Músicas".
+
+### 18.5 Dados
+Migração `20261230200000_musicas`: tabelas `Musica`, `MusicaLinha`, `MusicaVocabulo` e `ProgressoMusica`; tipo `MUSICA`; colunas opcionais em `Licao` e `Tentativa`; `Tentativa.licaoId` aceita nulo. Não apaga nem converte dados. Os campos de áudio, capa e tempo por linha entram numa segunda migração, com a DM-03.
+
+### 18.6 Riscos
+| Risco | Situação |
+|---|---|
+| Direitos autorais das letras (DM-02) | Publicar exige a confirmação do dono, registrada com autor e data. A confirmação não substitui a licença |
+| Custo e licença do áudio (DM-03) | Em aberto; por isso o áudio não foi implementado |
+| Progresso só no navegador | Trocar de computador ou limpar os dados zera o progresso do visitante |
+
+### 18.7 Verificação (30/12/2026)
+| Critérios | Onde são testados | Situação |
+|---|---|---|
+| AC-032, 034, 035, 036, 039, 040, 041 (menu e trilha), 051, 052 | `tests/integration/musicas.test.ts` | passam |
+| AC-033, 045, 046, 047 | `tests/unit/musica.test.ts` | passam |
+| AC-038, 042, 043, 048, 049, 050, 054, 055 (`lang="en"`) | `tests/e2e/musicas.spec.ts` | passam |
+| AC-037, 044, 053 e o link do áudio na AC-041 | — | não implementados: dependem do áudio (DM-03) |

@@ -8,15 +8,16 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --project unit",
-    "test:integration": "vitest run --project integration",
-    "test:all": "vitest run",
+    "test": "node scripts/vitest.mjs run --project unit",
+    "test:integration": "node scripts/vitest.mjs run --project integration",
+    "test:all": "node scripts/vitest.mjs run",
     "db": "tsx scripts/db.ts",
     "db:test": "tsx scripts/db.ts test",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:generate": "prisma generate",
     "seed": "tsx prisma/seed.ts",
+    "manutencao": "tsx scripts/manutencao.ts",
     "postinstall": "prisma generate",
     "test:e2e": "playwright test"
   },
@@ -52,5 +53,9 @@
   "private": true,
   "engines": {
     "node": ">=20.19"
+  },
+  "overrides": {
+    "effect": "^3.22.6",
+    "mysql2": "^3.26.7"
   }
 }

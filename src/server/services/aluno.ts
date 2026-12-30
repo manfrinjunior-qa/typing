@@ -78,13 +78,15 @@ export type DetalheResultado = {
 /** RF-013. AC-005: tentativa de outro aluno responde 404, sem vazar nada. */
 export async function detalheResultado(usuarioId: string, tentativaId: string): Promise<DetalheResultado> {
   const t = await db.tentativa.findFirst({
-    where: { id: tentativaId, usuarioId },
+    // música tem a própria tela de resultado
+    where: { id: tentativaId, usuarioId, musicaId: null },
     include: { licao: { select: { id: true, titulo: true, tempoLimiteS: true, nivel: { select: { nome: true } } } } },
   });
-  if (!t) throw erros.naoEncontrado("Tentativa não encontrada.");
+  if (!t?.licao) throw erros.naoEncontrado("Tentativa não encontrada.");
+  const { licao } = t;
 
-  const [trilha, historico] = await Promise.all([carregarTrilha(usuarioId), historicoNaLicao(usuarioId, t.licaoId)]);
-  const local = localizarLicao(trilha, t.licaoId);
+  const [trilha, historico] = await Promise.all([carregarTrilha(usuarioId), historicoNaLicao(usuarioId, licao.id)]);
+  const local = localizarLicao(trilha, licao.id);
   const teclasReforco = teclasComMaisErros((t.errosPorTecla ?? {}) as Record<string, Record<string, number>>);
 
   // Sugestão de reforço: tecla com 2+ erros → primeira lição de TECLAS com ela em foco.
@@ -101,11 +103,11 @@ export async function detalheResultado(usuarioId: string, tentativaId: string): 
     if (sugestao) break;
   }
 
-  const seguinte = licaoSeguinte(trilha, t.licaoId);
+  const seguinte = licaoSeguinte(trilha, licao.id);
   return {
     tentativa: tentativaPublica(t),
-    licao: { id: t.licao.id, titulo: t.licao.titulo, numero: local?.licao.numero ?? null, tempoLimiteS: t.licao.tempoLimiteS },
-    nivel: { nome: t.licao.nivel.nome, numero: local?.nivel.numero ?? null },
+    licao: { id: licao.id, titulo: licao.titulo, numero: local?.licao.numero ?? null, tempoLimiteS: licao.tempoLimiteS },
+    nivel: { nome: licao.nivel.nome, numero: local?.nivel.numero ?? null },
     historico,
     teclasReforco,
     sugestao,

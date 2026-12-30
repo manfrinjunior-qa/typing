@@ -8,7 +8,8 @@ export type AcaoAuditoria =
   | "arquivar"
   | "desarquivar"
   | "duplicar"
-  | "mover";
+  | "mover"
+  | "confirmar-direitos";
 
 type Cliente = Prisma.TransactionClient | typeof db;
 
@@ -16,7 +17,7 @@ type Cliente = Prisma.TransactionClient | typeof db;
 export function auditar(
   cliente: Cliente,
   usuarioId: string,
-  entidade: "Nivel" | "Licao",
+  entidade: "Nivel" | "Licao" | "Musica",
   entidadeId: string,
   acao: AcaoAuditoria,
 ) {

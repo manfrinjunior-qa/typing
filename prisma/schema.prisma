@@ -21,6 +21,18 @@ enum TipoLicao {
   FRASES
   TEXTO_LIVRE
   DESAFIO_TEMPO
+  MUSICA
+}
+
+enum IdiomaMusica {
+  PT
+  EN
+}
+
+enum DificuldadeMusica {
+  FACIL
+  MEDIA
+  DIFICIL
 }
 
 enum StatusLicao {
@@ -38,9 +50,10 @@ model Usuario {
   criadoEm     DateTime  @default(now())
   ultimoAcesso DateTime?
 
-  sessoes    Sessao[]
-  tokens     TokenRecuperacao[]
-  tentativas Tentativa[]
+  sessoes          Sessao[]
+  tokens           TokenRecuperacao[]
+  tentativas       Tentativa[]
+  progressoMusicas ProgressoMusica[]
 }
 
 model Sessao {
@@ -67,13 +80,14 @@ model TokenRecuperacao {
 }
 
 model Nivel {
-  id          String    @id @default(uuid()) @db.Uuid
-  nome        String
-  descricao   String?
-  ordem       Int
-  arquivadoEm DateTime?
-  criadoEm    DateTime  @default(now())
-  licoes      Licao[]
+  id               String    @id @default(uuid()) @db.Uuid
+  nome             String
+  descricao        String?
+  ordem            Int
+  arquivadoEm      DateTime?
+  criadoEm         DateTime  @default(now())
+  licoes           Licao[]
+  musicasLiberadas Musica[]
   // unicidade de ordem entre ativos: índice parcial na migração SQL
 }
 
@@ -97,42 +111,124 @@ model Licao {
   criadoEm         DateTime    @default(now())
   atualizadoEm     DateTime    @updatedAt
   tentativas       Tentativa[]
+  // só no tipo MUSICA: o conteúdo vem da música (spec-musicas §7.2)
+  musicaId         String?     @unique @db.Uuid
+  musica           Musica?     @relation(fields: [musicaId], references: [id], onDelete: Restrict)
+  // (nivelId, ordem) única entre as não arquivadas: índice parcial na migração SQL
 
   @@index([nivelId, status])
-  // (nivelId, ordem) única entre as não arquivadas: índice parcial na migração SQL
 }
 
 model Tentativa {
-  id             String   @id @db.Uuid // UUID gerado no cliente (idempotência)
-  usuarioId      String   @db.Uuid
-  usuario        Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
-  licaoId        String   @db.Uuid
-  licao          Licao    @relation(fields: [licaoId], references: [id])
-  licaoVersao    Int
-  variacao       Int
-  textoUsado     String
-  metaPpm        Int
-  metaPrecisao   Int
-  duracaoMs      Int
-  toquesTotal    Int
-  toquesCorretos Int
-  erros          Int
-  ppm            Decimal  @db.Decimal(6, 2)
-  precisao       Decimal  @db.Decimal(5, 2)
-  errosPorTecla  Json
-  aprovada       Boolean
-  estrelas       Int
-  registroToques Json? // apagável após 90 dias (P-10)
-  criadoEm       DateTime @default(now())
+  id               String   @id @db.Uuid // UUID gerado no cliente (idempotência)
+  usuarioId        String   @db.Uuid
+  usuario          Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  // nula só em tentativa de música que não está na trilha
+  licaoId          String?  @db.Uuid
+  licao            Licao?   @relation(fields: [licaoId], references: [id], onDelete: Restrict)
+  musicaId         String?  @db.Uuid
+  musica           Musica?  @relation(fields: [musicaId], references: [id], onDelete: Restrict)
+  licaoVersao      Int
+  variacao         Int
+  textoUsado       String
+  metaPpm          Int
+  metaPrecisao     Int
+  duracaoMs        Int
+  toquesTotal      Int
+  toquesCorretos   Int
+  erros            Int
+  ppm              Decimal  @db.Decimal(6, 2)
+  precisao         Decimal  @db.Decimal(5, 2)
+  errosPorTecla    Json
+  aprovada         Boolean
+  estrelas         Int
+  // só em tentativa de música; "precisao" é a da letra original
+  modo             String?
+  traducaoUsada    String?
+  precisaoTraducao Decimal? @db.Decimal(5, 2)
+  linhasTotal      Int?
+  registroToques   Json? // apagável após 90 dias (P-10)
+  criadoEm         DateTime @default(now())
 
   @@index([usuarioId, licaoId, criadoEm])
   @@index([usuarioId, criadoEm])
+  @@index([usuarioId, musicaId])
+}
+
+// Módulo de Músicas (docs/spec-musicas.md §7). Áudio e capa aguardam a decisão DM-03.
+model Musica {
+  id                     String            @id @default(uuid()) @db.Uuid
+  titulo                 String
+  artista                String
+  genero                 String
+  dificuldade            DificuldadeMusica
+  idioma                 IdiomaMusica
+  semAcento              Boolean           @default(false)
+  pularRefrao            Boolean           @default(false)
+  modos                  String[] // modos bilíngues permitidos (só EN)
+  metaPpm                Int
+  metaPrecisao           Int
+  noMenu                 Boolean           @default(true)
+  naTrilha               Boolean           @default(false)
+  menuLiberaAposNivelId  String?           @db.Uuid
+  menuLiberaAposNivel    Nivel?            @relation(fields: [menuLiberaAposNivelId], references: [id])
+  status                 StatusLicao       @default(RASCUNHO)
+  direitosConfirmadosPor String?           @db.Uuid
+  direitosConfirmadosEm  DateTime?
+  versao                 Int               @default(1)
+  criadoEm               DateTime          @default(now())
+  atualizadoEm           DateTime          @updatedAt
+  linhas                 MusicaLinha[]
+  licao                  Licao?
+  tentativas             Tentativa[]
+  progressos             ProgressoMusica[]
+
+  @@index([status, noMenu])
+}
+
+model MusicaLinha {
+  id        String           @id @default(uuid()) @db.Uuid
+  musicaId  String           @db.Uuid
+  musica    Musica           @relation(fields: [musicaId], references: [id], onDelete: Cascade)
+  ordem     Int
+  texto     String
+  traducao  String?
+  vocabulos MusicaVocabulo[]
+
+  @@unique([musicaId, ordem])
+}
+
+model MusicaVocabulo {
+  id          String      @id @default(uuid()) @db.Uuid
+  linhaId     String      @db.Uuid
+  linha       MusicaLinha @relation(fields: [linhaId], references: [id], onDelete: Cascade)
+  ordem       Int
+  termo       String
+  significado String
+
+  @@unique([linhaId, ordem])
+}
+
+/// Onde o aluno parou. Guarda os toques das linhas concluídas: ao continuar, o
+/// resultado final cobre a música inteira, não só o trecho retomado.
+model ProgressoMusica {
+  usuarioId    String   @db.Uuid
+  usuario      Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  musicaId     String   @db.Uuid
+  musica       Musica   @relation(fields: [musicaId], references: [id], onDelete: Cascade)
+  versao       Int
+  modo         String?
+  linhaAtual   Int
+  registro     Json
+  atualizadoEm DateTime @updatedAt
+
+  @@id([usuarioId, musicaId])
 }
 
 model AuditoriaConteudo {
   id         String   @id @default(uuid()) @db.Uuid
   usuarioId  String   @db.Uuid
-  entidade   String // "Nivel" | "Licao"
+  entidade   String // "Nivel" | "Licao" | "Musica"
   entidadeId String   @db.Uuid
   acao       String // criar | editar | publicar | arquivar | reordenar | duplicar | desarquivar
   criadoEm   DateTime @default(now())

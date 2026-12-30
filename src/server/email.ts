@@ -13,6 +13,11 @@ export const caixaDeSaida: Email[] = [];
 export async function enviarEmail(email: Email): Promise<boolean> {
   const cfg = env();
   if (cfg.EMAIL_PROVIDER === "console") {
+    if (cfg.NODE_ENV === "production") {
+      // O corpo leva o link de redefinição: nunca vai para o log de produção.
+      logger.error("e-mail não enviado: configure EMAIL_PROVIDER em produção", { assunto: email.assunto });
+      return false;
+    }
     caixaDeSaida.push(email);
     if (cfg.NODE_ENV !== "test") {
       // Somente desenvolvimento: mostra o e-mail no terminal.

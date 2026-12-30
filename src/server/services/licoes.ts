@@ -8,15 +8,20 @@ import { auditar } from "./auditoria";
 
 export const POSICAO_LICAO_OCUPADA = "Já existe uma lição nesta posição.";
 
-function conflitoPosicao(e: unknown): never {
+export function conflitoPosicao(e: unknown): never {
   if (ehViolacaoUnicidade(e)) throw erros.conflito(POSICAO_LICAO_OCUPADA, { ordem: POSICAO_LICAO_OCUPADA });
   throw e;
 }
 
-async function exigirNivelAtivo(tx: Prisma.TransactionClient, nivelId: string) {
+export async function exigirNivelAtivo(tx: Prisma.TransactionClient, nivelId: string) {
   const nivel = await tx.nivel.findUnique({ where: { id: nivelId } });
   if (!nivel || nivel.arquivadoEm) throw erros.validacao("Escolha um nível ativo.", { nivelId: "Escolha um nível ativo." });
   return nivel;
+}
+
+/** O conteúdo e o estado de uma lição de música vêm do cadastro da música (spec-musicas RF-017). */
+function recusarMusica(licao: { musicaId: string | null }) {
+  if (licao.musicaId) throw erros.conflito("Esta lição é uma música. Altere-a pela tela Músicas.");
 }
 
 export async function listarLicoes(filtro: { nivelId?: string; status?: StatusLicao }) {
@@ -64,6 +69,7 @@ export async function atualizarLicao(usuarioId: string, id: string, entrada: Lic
     return await db.$transaction(async (tx) => {
       const atual = await tx.licao.findUnique({ where: { id } });
       if (!atual) throw erros.naoEncontrado("Lição não encontrada.");
+      recusarMusica(atual);
       if (atual.status === "ARQUIVADA") {
         throw erros.conflito("Lição arquivada. Volte-a para rascunho antes de editar.");
       }
@@ -98,6 +104,7 @@ export async function mudarEstadoLicao(usuarioId: string, id: string, acao: keyo
     return await db.$transaction(async (tx) => {
       const atual = await tx.licao.findUnique({ where: { id }, include: { nivel: true } });
       if (!atual) throw erros.naoEncontrado("Lição não encontrada.");
+      recusarMusica(atual);
       if (!de.includes(atual.status)) {
         throw erros.conflito(`Não é possível ${acao} uma lição com status ${atual.status.toLowerCase()}.`);
       }
@@ -118,6 +125,7 @@ export async function duplicarLicao(usuarioId: string, id: string) {
   return db.$transaction(async (tx) => {
     const original = await tx.licao.findUnique({ where: { id } });
     if (!original) throw erros.naoEncontrado("Lição não encontrada.");
+    recusarMusica(original);
     const max = await tx.licao.aggregate({
       where: { nivelId: original.nivelId, status: { not: "ARQUIVADA" } },
       _max: { ordem: true },

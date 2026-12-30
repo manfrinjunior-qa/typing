@@ -22,6 +22,8 @@ export type LicaoTrilhaEntrada = {
   exigeAnterior: boolean;
   teclasFoco: string[];
   conteudo: string;
+  /** Só nas lições do tipo MUSICA */
+  musicaId?: string | null;
 };
 
 export type NivelTrilhaEntrada = {
@@ -169,6 +171,7 @@ export async function carregarConteudoPublicado(): Promise<NivelTrilhaEntrada[]>
           exigeAnterior: true,
           teclasFoco: true,
           conteudo: true,
+          musicaId: true,
         },
       },
     },
@@ -184,7 +187,7 @@ export async function carregarDesempenho(usuarioIds: string[]): Promise<Map<stri
     SELECT "usuarioId", "licaoId", bool_or("aprovada") AS "aprovada",
            max("ppm")::text AS "melhorPpm", max("precisao")::text AS "melhorPrecisao"
     FROM "Tentativa"
-    WHERE "usuarioId" = ANY(${usuarioIds}::uuid[])
+    WHERE "usuarioId" = ANY(${usuarioIds}::uuid[]) AND "licaoId" IS NOT NULL
     GROUP BY "usuarioId", "licaoId"`;
   for (const l of linhas) {
     let mapa = porUsuario.get(l.usuarioId);

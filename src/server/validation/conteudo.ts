@@ -4,12 +4,14 @@ import { mensagemValidacaoConteudo, validarConteudo } from "@/keyboard/caractere
 export const TIPOS_LICAO = ["TECLAS", "PALAVRAS", "FRASES", "TEXTO_LIVRE", "DESAFIO_TEMPO"] as const;
 export type TipoLicaoValor = (typeof TIPOS_LICAO)[number];
 
-export const ROTULO_TIPO: Record<TipoLicaoValor, string> = {
+/** MUSICA fica fora de TIPOS_LICAO: essa lição nasce do cadastro de músicas. */
+export const ROTULO_TIPO: Record<TipoLicaoValor | "MUSICA", string> = {
   TECLAS: "Teclas isoladas",
   PALAVRAS: "Palavras",
   FRASES: "Frases",
   TEXTO_LIVRE: "Texto livre",
   DESAFIO_TEMPO: "Desafio de tempo",
+  MUSICA: "Música",
 };
 
 export const DESCRICAO_TIPO: Record<TipoLicaoValor, string> = {
@@ -20,7 +22,7 @@ export const DESCRICAO_TIPO: Record<TipoLicaoValor, string> = {
   DESAFIO_TEMPO: "Digitar o máximo possível em um tempo fixo.",
 };
 
-const inteiro = (min: number, max: number, nome: string) =>
+export const inteiro = (min: number, max: number, nome: string) =>
   z.coerce
     .number({ error: `Informe ${nome}.` })
     .int(`${nome[0]!.toUpperCase()}${nome.slice(1)} precisa ser um número inteiro.`)

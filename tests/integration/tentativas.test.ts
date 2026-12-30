@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { db } from "@/server/db";
+import { iniciarLicao } from "@/server/services/pratica";
 import { POST as postTentativa } from "../../app/api/tentativas/route";
 import { GET as getTentativa } from "../../app/api/tentativas/[id]/route";
 import { GET as iniciar } from "../../app/api/licoes/[id]/iniciar/route";
@@ -71,6 +72,18 @@ describe("registro de tentativas (RF-012)", () => {
       expect(r.status).toBe(403);
       expect((await iniciar(requisicao("GET", "/x", { cookie: aluno.cookie }), ctx({ id: l.id }))).status).toBe(403);
     }
+  });
+
+  it("visitante abre qualquer lição publicada, mas nunca rascunho, arquivada ou de nível arquivado", async () => {
+    const { l3, n1, n2 } = await cenario();
+    expect(await iniciarLicao(null, l3.id)).toMatchObject({ previa: true, texto: "klmno" });
+    for (const status of ["RASCUNHO", "ARQUIVADA"] as const) {
+      const l = await criarLicao(n1.id, 50, { status });
+      await expect(iniciarLicao(null, l.id)).rejects.toMatchObject({ codigo: "NAO_ENCONTRADO" });
+      await db.licao.delete({ where: { id: l.id } });
+    }
+    await db.nivel.update({ where: { id: n2.id }, data: { arquivadoEm: new Date() } });
+    await expect(iniciarLicao(null, l3.id)).rejects.toMatchObject({ codigo: "NAO_ENCONTRADO" });
   });
 
   it("aprovar libera a próxima lição e informa o que foi liberado", async () => {

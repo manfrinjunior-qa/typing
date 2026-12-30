@@ -6,7 +6,7 @@ const esquema = z.object({
   APP_URL: z.string().url().default("http://localhost:3000"),
   CADASTRO_ABERTO: z
     .enum(["true", "false"])
-    .default("true")
+    .default("false")
     .transform((v) => v === "true"),
   EMAIL_PROVIDER: z.enum(["console", "resend"]).default("console"),
   RESEND_API_KEY: z.string().optional(),

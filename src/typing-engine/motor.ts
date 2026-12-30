@@ -179,9 +179,9 @@ export function metricas(estado: Estado, agoraMs?: number): Metricas {
 export type ResultadoPlausibilidade = { ok: true } | { ok: false; motivo: string };
 
 /** P-06 e checagens estruturais do registro de toques. */
-export function plausivel(registro: readonly Toque[]): ResultadoPlausibilidade {
+export function plausivel(registro: readonly Toque[], maxToques = MAX_TOQUES_REGISTRO): ResultadoPlausibilidade {
   if (registro.length === 0) return { ok: false, motivo: "registro vazio" };
-  if (registro.length > MAX_TOQUES_REGISTRO) return { ok: false, motivo: "registro grande demais" };
+  if (registro.length > maxToques) return { ok: false, motivo: "registro grande demais" };
   if (registro[0]!.t !== 0) return { ok: false, motivo: "o primeiro toque deve ter t = 0" };
   for (let i = 1; i < registro.length; i++) {
     const t = registro[i]!.t;
@@ -232,6 +232,12 @@ export function reproduzir(config: Config, registro: readonly Toque[]): Resultad
     estado = encerrarPorTempo(estado, config);
   }
   if (estado.toquesTotal === 0) return { ok: false, motivo: "nenhum toque válido" };
+  // P-06 vale também só para os toques que contam: teclas sem efeito (ex.: Backspace
+  // desativado) não podem adiar o início nem inflar o intervalo médio.
+  if (estado.inicio !== 0) return { ok: false, motivo: "o primeiro toque válido deve ter t = 0" };
+  if (estado.toquesTotal >= 2 && estado.ultimoT! / (estado.toquesTotal - 1) < INTERVALO_MEDIO_MINIMO_MS) {
+    return { ok: false, motivo: `intervalo médio entre toques abaixo de ${INTERVALO_MEDIO_MINIMO_MS} ms` };
+  }
   return { ok: true, estado };
 }
 

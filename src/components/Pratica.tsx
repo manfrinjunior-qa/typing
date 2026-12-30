@@ -6,9 +6,9 @@
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { NOME_DEDO, passosPara } from "@/keyboard/abnt2";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { formatarDuracao } from "@/lib/datas";
+import { registrarLocal } from "@/lib/progressoLocal";
 import { enfileirar, enviarComReenvio, type ItemFila } from "@/lib/filaTentativas";
 import {
   aplicar,
@@ -21,10 +21,12 @@ import {
   normalizarTecla,
   type Config,
   type Estado,
-  type Marca,
   type ToqueCompacto,
 } from "@/typing-engine";
 import { Icone } from "./Icone";
+import { assinarPonteiro, ativoAgora, Caractere, dicaProximaTecla, ehSoToque, type Relogio } from "./praticaComum";
+import { ResultadoLocal } from "./ResultadoLocal";
+import { LegendaDedos } from "./TeclaCor";
 import { TecladoVirtual } from "./TecladoVirtual";
 
 export type DadosPratica = {
@@ -47,6 +49,11 @@ export type DadosPratica = {
   texto: string;
   previa: boolean;
   voltarPara: string;
+  rotuloVoltar: string;
+  /** Prática aberta, sem conta. Como no teste do dono, nada é gravado. */
+  visitante: boolean;
+  /** Lição seguinte quando nada é gravado (dono ou visitante). */
+  proximaSemRegistro: { id: string; titulo: string } | null;
 };
 
 type Fase =
@@ -54,51 +61,6 @@ type Fase =
   | { tipo: "enviando"; offline: boolean }
   | { tipo: "erro"; mensagem: string }
   | { tipo: "previa-fim" };
-
-/** Relógio de tempo ativo: desconta pausas. Tudo em ms de performance.now(). */
-type Relogio = { inicio: number | null; pausadoAcumulado: number; pausadoDesde: number | null };
-
-function ativoAgora(r: Relogio, agora = performance.now()): number {
-  if (r.inicio === null) return 0;
-  const pausaAtual = r.pausadoDesde === null ? 0 : agora - r.pausadoDesde;
-  return Math.max(0, agora - r.inicio - r.pausadoAcumulado - pausaAtual);
-}
-
-const Caractere = memo(function Caractere({ c, marca, cursor }: { c: string; marca: Marca; cursor: boolean }) {
-  const classe = cursor
-    ? "texto-licao__c texto-licao__c--cursor"
-    : marca === "ok"
-      ? "texto-licao__c texto-licao__c--ok"
-      : marca === "erro"
-        ? "texto-licao__c texto-licao__c--erro"
-        : "texto-licao__c";
-  return <span className={classe}>{c}</span>;
-});
-
-/** AC-031: dispositivo só de toque (sem teclado físico). Lido como "store" externo do navegador. */
-const CONSULTA_TOQUE = "(pointer: coarse)";
-const CONSULTA_PONTEIRO_FINO = "(any-pointer: fine)";
-function assinarPonteiro(aviso: () => void) {
-  const consultas = [CONSULTA_TOQUE, CONSULTA_PONTEIRO_FINO].map((q) => window.matchMedia(q));
-  consultas.forEach((c) => c.addEventListener("change", aviso));
-  return () => consultas.forEach((c) => c.removeEventListener("change", aviso));
-}
-const ehSoToque = () => window.matchMedia(CONSULTA_TOQUE).matches && !window.matchMedia(CONSULTA_PONTEIRO_FINO).matches;
-
-function nomeTecla(c: string): string {
-  if (c === " ") return "Espaço";
-  return c.toUpperCase() === c && c.toLowerCase() !== c ? `${c} (com Shift)` : c.toUpperCase();
-}
-
-function dicaProximaTecla(c: string | null): string {
-  if (c === null) return "";
-  const passos = passosPara(c);
-  if (!passos) return nomeTecla(c);
-  const ultimo = passos[passos.length - 1]!;
-  const morta = passos.length > 1 ? passos[0]! : null;
-  const acento = morta ? `acento ${morta.shift ? morta.tecla.shift : morta.tecla.normal} e depois ` : "";
-  return `${acento}${nomeTecla(c)} — ${NOME_DEDO[ultimo.tecla.dedo]}`;
-}
 
 export function Pratica({ dados }: { dados: DadosPratica }) {
   const router = useRouter();
@@ -178,7 +140,17 @@ export function Pratica({ dados }: { dados: DadosPratica }) {
     if (concluida.current) return;
     concluida.current = true;
     if (dados.previa) {
-      setFase({ tipo: "previa-fim" }); // RF-007: nada é gravado
+      if (dados.visitante) {
+        const r = metricas(estadoRef.current);
+        registrarLocal(licao.id, {
+          ppm: r.ppm,
+          precisao: r.precisao,
+          duracaoMs: r.duracaoMs,
+          aprovada: aprovou(r.ppm, r.precisao, licao.metaPpm, licao.metaPrecisao),
+          estrelas: estrelas(r.ppm, r.precisao, licao.metaPpm, licao.metaPrecisao),
+        });
+      }
+      setFase({ tipo: "previa-fim" }); // RF-007: nada é enviado ao servidor
       return;
     }
     const item: ItemFila = {
@@ -199,7 +171,7 @@ export function Pratica({ dados }: { dados: DadosPratica }) {
       if (r.ok) router.push(`/resultado/${item.id}`);
       else if (r.definitivo) setFase({ tipo: "erro", mensagem: r.mensagem });
     });
-  }, [dados.previa, dados.variacao, licao.id, licao.versao, router]);
+  }, [dados.previa, dados.variacao, dados.visitante, licao.id, licao.metaPpm, licao.metaPrecisao, licao.versao, router]);
 
   // AC-016: perder o foco da janela pausa a lição
   useEffect(() => {
@@ -239,12 +211,13 @@ export function Pratica({ dados }: { dados: DadosPratica }) {
       const atual = estadoRef.current;
       if (atual.fim !== null || relogio.current.pausadoDesde !== null) return;
 
-      if (relogio.current.inicio === null) relogio.current.inicio = performance.now(); // AC-013: começa no 1º toque
       const ultimo = registro.current[registro.current.length - 1]?.[0] ?? 0;
       const t = Math.max(ultimo, Math.round(ativoAgora(relogio.current)));
 
       const novo = aplicar(atual, { t, key }, config);
       if (novo === atual) return;
+      // AC-013: começa no 1º toque que conta (um Backspace sem efeito não liga o cronômetro)
+      if (relogio.current.inicio === null) relogio.current.inicio = performance.now();
       if (!(novo.fim !== null && novo.encerradoPor === "tempo")) registro.current.push([t, key]);
       atualizar(novo);
       setAgora(t);
@@ -283,16 +256,16 @@ export function Pratica({ dados }: { dados: DadosPratica }) {
   }
 
   return (
-    <>
+    <div className={dados.visitante ? "aluno" : undefined}>
       <header className="pratica-topo">
         <div className="conteiner pratica-topo__interno">
           <Link href={dados.voltarPara} className="pratica-topo__voltar">
             <Icone nome="voltar" />
-            {dados.previa ? "Voltar à lição" : "Voltar ao painel"}
+            {dados.rotuloVoltar}
           </Link>
           <div className="pratica-topo__centro">
             <div className="pratica-topo__contexto">
-              {dados.previa && <span className="etiqueta etiqueta--aviso" style={{ marginRight: 8 }}>Pré-visualização</span>}
+              {dados.previa && !dados.visitante && <span className="etiqueta etiqueta--aviso" style={{ marginRight: 8 }}>Pré-visualização</span>}
               {contexto}
             </div>
             <h1 className="pratica-topo__titulo">{licao.titulo}</h1>
@@ -308,146 +281,150 @@ export function Pratica({ dados }: { dados: DadosPratica }) {
         </div>
       </header>
 
-      <main id="conteudo" className="principal" style={{ paddingTop: 32 }}>
-        <div className="conteiner">
-          <section className="grade-estatisticas" aria-label="Métricas em tempo real" style={{ marginBottom: 0 }}>
-            <div className="cartao cartao--compacto">
-              <div className="estatistica__rotulo">Velocidade</div>
-              <div className="estatistica__valor">
-                {Math.round(m.ppm)}
-                <span className="estatistica__unidade">PPM</span>
+      {fase.tipo === "previa-fim" ? (
+        <main id="conteudo" className="principal" style={{ paddingTop: 32 }}>
+          <div className="conteiner">
+            <ResultadoLocal
+              licao={licao}
+              metricas={m}
+              errosPorTecla={estado.errosPorTecla}
+              visitante={dados.visitante}
+              proxima={dados.proximaSemRegistro}
+              aoRepetir={reiniciar}
+            />
+          </div>
+        </main>
+      ) : (
+        <main id="conteudo" className="principal" style={{ paddingTop: 32 }}>
+          <div className="conteiner">
+            <section className="grade-estatisticas" aria-label="Métricas em tempo real" style={{ marginBottom: 0 }}>
+              <div className="cartao cartao--compacto">
+                <div className="estatistica__rotulo">Velocidade</div>
+                <div className="estatistica__valor">
+                  {Math.round(m.ppm)}
+                  <span className="estatistica__unidade">PPM</span>
+                </div>
               </div>
-            </div>
-            <div className="cartao cartao--compacto">
-              <div className="estatistica__rotulo">Precisão</div>
-              <div className="estatistica__valor">
-                {Math.round(m.precisao)}
-                <span className="estatistica__unidade">%</span>
+              <div className="cartao cartao--compacto">
+                <div className="estatistica__rotulo">Precisão</div>
+                <div className="estatistica__valor">
+                  {Math.round(m.precisao)}
+                  <span className="estatistica__unidade">%</span>
+                </div>
               </div>
-            </div>
-            <div className="cartao cartao--compacto">
-              <div className="estatistica__rotulo">{restanteMs !== null ? "Tempo restante" : "Tempo"}</div>
-              <div className="estatistica__valor" role="timer" aria-live="off">
-                {formatarDuracao(restanteMs ?? m.duracaoMs)}
+              <div className="cartao cartao--compacto">
+                <div className="estatistica__rotulo">{restanteMs !== null ? "Tempo restante" : "Tempo"}</div>
+                <div className="estatistica__valor" role="timer" aria-live="off">
+                  {formatarDuracao(restanteMs ?? m.duracaoMs)}
+                </div>
               </div>
-            </div>
-            <div className="cartao cartao--compacto">
-              <div className="estatistica__rotulo">Erros</div>
-              <div className={`estatistica__valor ${m.erros > 0 ? "estatistica__valor--erro" : ""}`}>{m.erros}</div>
-            </div>
-          </section>
+              <div className="cartao cartao--compacto">
+                <div className="estatistica__rotulo">Erros</div>
+                <div className={`estatistica__valor ${m.erros > 0 ? "estatistica__valor--erro" : ""}`}>{m.erros}</div>
+              </div>
+            </section>
 
-          <section className="cartao area-texto" style={{ position: "relative" }} aria-label="Texto da lição">
-            <div className="area-texto__progresso">
-              <span>{config.ciclico ? `Progresso do ciclo ${estado.ciclo + 1}` : "Progresso da lição"}</span>
-              <span>{progresso}%</span>
-            </div>
-            <div className="barra" role="progressbar" aria-valuenow={progresso} aria-valuemin={0} aria-valuemax={100} aria-label="Progresso">
-              <div className="barra__preenchimento" style={{ width: `${progresso}%` }} />
-            </div>
+            <section className="cartao area-texto" style={{ position: "relative" }} aria-label="Texto da lição">
+              <div className="area-texto__progresso">
+                <span>{config.ciclico ? `Progresso do ciclo ${estado.ciclo + 1}` : "Progresso da lição"}</span>
+                <span>{progresso}%</span>
+              </div>
+              <div className="barra" role="progressbar" aria-valuenow={progresso} aria-valuemin={0} aria-valuemax={100} aria-label="Progresso">
+                <div className="barra__preenchimento" style={{ width: `${progresso}%` }} />
+              </div>
 
-            <div
-              ref={areaRef}
-              className={`texto-licao ${pausado ? "texto-licao--oculto" : ""}`}
-              tabIndex={0}
-              role="textbox"
-              aria-readonly="true"
-              aria-label={`Área de digitação. ${iniciou ? "" : "Comece a digitar para iniciar o cronômetro."}`}
-              onKeyDown={aoTeclar}
-              onClick={() => areaRef.current?.focus()}
-            >
-              {estado.caracteres.map((c, i) => (
-                <Caractere key={i} c={c} marca={estado.marcas[i] ?? null} cursor={i === estado.pos && !terminou} />
-              ))}
-            </div>
+              <div
+                ref={areaRef}
+                className={`texto-licao ${pausado ? "texto-licao--oculto" : ""}`}
+                tabIndex={0}
+                role="textbox"
+                aria-readonly="true"
+                aria-label={`Área de digitação. ${iniciou ? "" : "Comece a digitar para iniciar o cronômetro."}`}
+                onKeyDown={aoTeclar}
+                onClick={() => areaRef.current?.focus()}
+              >
+                {estado.caracteres.map((c, i) => (
+                  <Caractere key={i} c={c} marca={estado.marcas[i] ?? null} cursor={i === estado.pos && !terminou} />
+                ))}
+              </div>
 
-            <div className="area-texto__rodape">
-              <span>
-                {proximo !== null ? (
-                  <>
-                    Próxima tecla: <strong style={{ fontFamily: "var(--fonte-mono)" }}>{dicaProximaTecla(proximo)}</strong>
-                  </>
-                ) : (
-                  "Lição concluída"
-                )}
-              </span>
-              <span className="legenda">
-                <span className="legenda__amostra" style={{ background: "var(--erro-suave)", borderColor: "#f3b597" }} />
-                Erro
-              </span>
-              <span className="legenda">
-                <span className="legenda__amostra" style={{ background: "var(--primaria-suave)", borderColor: "var(--primaria)" }} />
-                Posição atual
-              </span>
-              {!licao.permiteBackspace && <span className="legenda">Backspace desativado nesta lição</span>}
-            </div>
+              <div className="area-texto__rodape">
+                <span>
+                  {proximo !== null ? (
+                    <>
+                      Próxima tecla: <strong style={{ fontFamily: "var(--fonte-mono)" }}>{dicaProximaTecla(proximo)}</strong>
+                    </>
+                  ) : (
+                    "Lição concluída"
+                  )}
+                </span>
+                <span className="legenda">
+                  <span className="legenda__amostra" style={{ background: "var(--erro-suave)", borderColor: "#f3b597" }} />
+                  Erro
+                </span>
+                <span className="legenda">
+                  <span className="legenda__amostra" style={{ background: "var(--primaria-suave)", borderColor: "var(--primaria)" }} />
+                  Posição atual
+                </span>
+                {!licao.permiteBackspace && <span className="legenda">Backspace desativado nesta lição</span>}
+              </div>
 
-            {pausado && (
-              <div className="sobreposicao">
-                <div className="sobreposicao__caixa">
-                  <h2>Lição pausada</h2>
-                  <p>O cronômetro está parado.</p>
-                  <button className="botao botao--primario" type="button" onClick={retomar}>
-                    Continuar
+              {pausado && (
+                <div className="sobreposicao">
+                  <div className="sobreposicao__caixa">
+                    <h2>Lição pausada</h2>
+                    <p>O cronômetro está parado.</p>
+                    <button className="botao botao--primario" type="button" onClick={retomar}>
+                      Continuar
+                    </button>
+                  </div>
+                </div>
+              )}
+              {!iniciou && !pausado && (
+                <p className="sr-only" aria-live="polite">
+                  Comece a digitar quando estiver pronto. O cronômetro começa no primeiro toque.
+                </p>
+              )}
+            </section>
+
+            <div aria-live="polite" role="status" style={{ marginTop: 20 }}>
+              {fase.tipo === "enviando" && (
+                <div className={`aviso ${fase.offline ? "aviso--aviso" : ""}`}>
+                  {fase.offline ? "Resultado salvo localmente, sincronizando…" : "Salvando resultado…"}
+                </div>
+              )}
+              {fase.tipo === "erro" && (
+                <div className="aviso aviso--erro">
+                  {fase.mensagem}{" "}
+                  <button className="botao botao--pequeno" type="button" onClick={reiniciar}>
+                    Tentar de novo
                   </button>
                 </div>
-              </div>
-            )}
-            {!iniciou && !pausado && (
-              <p className="sr-only" aria-live="polite">
-                Comece a digitar quando estiver pronto. O cronômetro começa no primeiro toque.
-              </p>
-            )}
-          </section>
+              )}
+            </div>
 
-          <div aria-live="polite" role="status" style={{ marginTop: 20 }}>
-            {fase.tipo === "enviando" && (
-              <div className={`aviso ${fase.offline ? "aviso--aviso" : ""}`}>
-                {fase.offline ? "Resultado salvo localmente, sincronizando…" : "Salvando resultado…"}
-              </div>
-            )}
-            {fase.tipo === "erro" && (
-              <div className="aviso aviso--erro">
-                {fase.mensagem}{" "}
-                <button className="botao botao--pequeno" type="button" onClick={reiniciar}>
-                  Tentar de novo
-                </button>
-              </div>
-            )}
-            {fase.tipo === "previa-fim" && (
-              <div className="aviso aviso--sucesso">
-                Pré-visualização concluída: {Math.round(m.ppm)} PPM, {Math.round(m.precisao)}% de precisão, {m.erros} erro(s).{" "}
-                {aprovou(m.ppm, m.precisao, licao.metaPpm, licao.metaPrecisao)
-                  ? `Meta atingida (${estrelas(m.ppm, m.precisao, licao.metaPpm, licao.metaPrecisao)} estrela(s)).`
-                  : "Meta não atingida."}{" "}
-                Nenhuma tentativa foi gravada.{" "}
-                <button className="botao botao--pequeno" type="button" onClick={reiniciar}>
-                  Repetir
-                </button>
-              </div>
+            {licao.mostraTeclado && (
+              <section className="cartao teclado" aria-label="Teclado virtual">
+                <div className="teclado__cabecalho">
+                  <h2 style={{ fontSize: "1.2rem" }}>Teclado (ABNT2)</h2>
+                  <div className="teclado__legendas" aria-hidden="true">
+                    <span className="legenda">
+                      <span className="legenda__amostra" style={{ background: "var(--foco-licao)", borderColor: "#c8bbf5" }} />
+                      Teclas desta lição
+                    </span>
+                    <span className="legenda">
+                      <span className="legenda__amostra" style={{ background: "var(--primaria)", borderColor: "var(--primaria)" }} />
+                      Próxima tecla
+                    </span>
+                  </div>
+                </div>
+                <TecladoVirtual teclasFoco={licao.teclasFoco} proximo={proximo} />
+                {dados.visitante && <LegendaDedos />}
+              </section>
             )}
           </div>
-
-          {licao.mostraTeclado && (
-            <section className="cartao teclado" aria-label="Teclado virtual">
-              <div className="teclado__cabecalho">
-                <h2 style={{ fontSize: "1.2rem" }}>Teclado (ABNT2)</h2>
-                <div className="teclado__legendas" aria-hidden="true">
-                  <span className="legenda">
-                    <span className="legenda__amostra" style={{ background: "var(--foco-licao)", borderColor: "#c8bbf5" }} />
-                    Teclas desta lição
-                  </span>
-                  <span className="legenda">
-                    <span className="legenda__amostra" style={{ background: "var(--primaria)", borderColor: "var(--primaria)" }} />
-                    Próxima tecla
-                  </span>
-                </div>
-              </div>
-              <TecladoVirtual teclasFoco={licao.teclasFoco} proximo={proximo} />
-            </section>
-          )}
-        </div>
-      </main>
-    </>
+        </main>
+      )}
+    </div>
   );
 }

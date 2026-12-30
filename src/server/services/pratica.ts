@@ -64,17 +64,21 @@ export type InicioLicao = {
  * Devolve o texto sorteado, as metas e as configurações.
  * ALUNO: só em lição publicada e disponível (403 se bloqueada).
  * DONO: qualquer lição, em modo pré-visualização (RF-007), sem gravar nada.
+ * Visitante (null): qualquer lição publicada, sem bloqueio e sem gravar nada.
  */
-export async function iniciarLicao(usuario: UsuarioSessao, licaoId: string): Promise<InicioLicao> {
+export async function iniciarLicao(usuario: UsuarioSessao | null, licaoId: string): Promise<InicioLicao> {
   const licao = await db.licao.findUnique({ where: { id: licaoId }, include: { nivel: true } });
-  const previa = usuario.papel === "DONO";
-  if (!licao || (!previa && (licao.status !== "PUBLICADA" || licao.nivel.arquivadoEm))) {
+  const dono = usuario?.papel === "DONO";
+  const previa = !usuario || dono;
+  if (!licao || (!dono && (licao.status !== "PUBLICADA" || licao.nivel.arquivadoEm))) {
     throw erros.naoEncontrado("Lição não encontrada.");
   }
 
+  if (licao.musicaId) throw erros.conflito("Esta lição é uma música. Abra-a pelo módulo de Músicas.");
+
   let numero: number | null = null;
   let numeroNivel: number | null = null;
-  if (!previa) {
+  if (usuario && !dono) {
     const trilha = await trilhaDe(usuario.id);
     const local = localizarLicao(trilha, licaoId);
     if (!local || local.licao.estado === "bloqueada") {
@@ -107,6 +111,17 @@ export async function iniciarLicao(usuario: UsuarioSessao, licaoId: string): Pro
   };
 }
 
+/** Lição seguinte na ordem da trilha: só publicadas para o visitante; para o dono, também rascunhos. */
+export async function proximaSemRegistro(licaoId: string, dono: boolean): Promise<{ id: string; titulo: string } | null> {
+  const licoes = await db.licao.findMany({
+    where: { status: { in: dono ? ["PUBLICADA", "RASCUNHO"] : ["PUBLICADA"] }, nivel: { arquivadoEm: null } },
+    orderBy: [{ nivel: { ordem: "asc" } }, { ordem: "asc" }],
+    select: { id: true, titulo: true },
+  });
+  const i = licoes.findIndex((l) => l.id === licaoId);
+  return i < 0 ? null : (licoes[i + 1] ?? null);
+}
+
 async function trilhaDe(usuarioId: string): Promise<Trilha> {
   const [conteudo, desempenho] = await Promise.all([carregarConteudoPublicado(), carregarDesempenho([usuarioId])]);
   return calcularTrilha(conteudo, desempenho.get(usuarioId) ?? new Map());
@@ -121,7 +136,7 @@ export type ResultadoRegistro = {
 
 export type TentativaPublica = {
   id: string;
-  licaoId: string;
+  licaoId: string | null;
   ppm: number;
   precisao: number;
   erros: number;
@@ -137,7 +152,7 @@ export type TentativaPublica = {
 
 type LinhaTentativa = {
   id: string;
-  licaoId: string;
+  licaoId: string | null;
   ppm: unknown;
   precisao: unknown;
   erros: number;

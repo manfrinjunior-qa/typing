@@ -28,6 +28,9 @@ export default async function LayoutAluno({ children }: { children: React.ReactN
                   Início
                 </Link>
               </li>
+              <li>
+                <Link href="/musicas">Músicas</Link>
+              </li>
             </ul>
           </nav>
           <div className="topo__direita">

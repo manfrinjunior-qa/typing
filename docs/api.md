@@ -111,3 +111,24 @@ Objeto `licao` (validação em [`src/server/validation/conteudo.ts`](../src/serv
 | `exigeAnterior` · `mostraTeclado` · `permiteBackspace` | booleanos (padrão `true` · `true` · `false`) |
 
 Todas as ações de conteúdo ficam registradas em `AuditoriaConteudo` (quem, o quê, quando).
+
+## Músicas (dono, `/api/admin/musicas`)
+
+| Rota | Corpo | Resposta |
+|---|---|---|
+| `GET /api/admin/musicas` | — | `{ musicas }` |
+| `POST /api/admin/musicas` | `{ musica: {…}, publicar?: boolean }` | **201** `{ musica }`; 400 com a linha do problema; 409 se a posição na trilha estiver ocupada |
+| `GET /api/admin/musicas/:id` | — | `{ musica }` com linhas e vocabulário |
+| `PATCH /api/admin/musicas/:id` | `{ musica: {…}, publicar?: boolean }` | `{ musica }`. Publicada: `versao + 1` |
+| `POST /api/admin/musicas/:id/{publicar,arquivar,desarquivar}` | — | Muda também a lição da trilha. Publicar exige direitos confirmados e, conforme os modos, a tradução completa |
+
+Campos de `musica` em [`src/server/validation/musica.ts`](../src/server/validation/musica.ts). Uma lição do tipo `MUSICA` responde 409 às rotas de editar, publicar, arquivar e duplicar lições.
+
+## Músicas (aluno com conta)
+
+| Rota | Corpo | Resposta |
+|---|---|---|
+| `PUT /api/musicas/:id/progresso` | `{ versao, modo, registro }` com os toques das linhas concluídas (vazio apaga) | `{ linhaAtual }`; 422 se parar no meio de uma linha |
+| `POST /api/musicas/tentativas` | `{ id, musicaId, versao, modo, registro }` | **201** `{ ppm, precisao, precisaoTraducao, aprovada, estrelas, proxima }`, recalculado no servidor; **200** se o `id` já foi gravado |
+
+`modo`: `INGLES`, `VER` ou `DIGITAR` para letra em inglês; `null` para português. O visitante não usa estas rotas: o progresso dele fica no navegador.

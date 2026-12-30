@@ -13,7 +13,7 @@ function destinoSeguro(volta: string | null, padrao: string): string {
   return volta && volta.startsWith("/") && !volta.startsWith("//") ? volta : padrao;
 }
 
-export function FormAuth({ modo }: { modo: Modo }) {
+export function FormAuth({ modo, cadastroAberto = false }: { modo: Modo; cadastroAberto?: boolean }) {
   const router = useRouter();
   const params = useSearchParams();
   const [enviando, setEnviando] = useState(false);
@@ -125,7 +125,13 @@ export function FormAuth({ modo }: { modo: Modo }) {
       <div className="auth__rodape">
         {modo === "entrar" && (
           <>
-            <Link href="/recuperar-senha">Esqueci minha senha</Link> · <Link href="/cadastro">Criar conta</Link>
+            <Link href="/recuperar-senha">Esqueci minha senha</Link>
+            {cadastroAberto && (
+              <>
+                {" "}
+                · <Link href="/cadastro">Criar conta</Link>
+              </>
+            )}
           </>
         )}
         {modo === "cadastro" && (

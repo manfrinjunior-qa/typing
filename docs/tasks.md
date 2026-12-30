@@ -3,7 +3,7 @@
 > **Versão:** 0.2 · **Data:** 03/11/2026
 > **Base:** [`spec.md`](spec.md) v0.1 · [`plan.md`](plan.md) v0.1
 > **Legenda:** `[ ]` pendente · `[x]` concluída e validada · 🟡 implementada, falta validar fora deste ambiente · 🔒 bloqueada por decisão pendente
-> **Estado atual (03/11/2026):** fases 1 a 7 implementadas e testadas localmente. Pendem as decisões do dono (T001/T002, com padrões provisórios no spec §10.3), os roteiros manuais (T064, parte de T062/T065), a CI no GitHub (T004) e a homologação (T080/T081).
+> **Estado atual (30/12/2026):** todo o desenvolvimento previsto está implementado e testado localmente. O que falta depende de pessoas ou de contas externas: decisões do dono (T001/T002, com padrões provisórios no spec §10.3), primeira execução da CI (T004), fornecedor de e-mail (T050), roteiros manuais (T064, parte de T062/T065) e homologação/produção (T080/T081). Roteiro para preencher: [`homologacao.md`](homologacao.md).
 >
 > Verificação: `npm run lint` · `npm run typecheck` · `npm test` · `npm run test:integration` · `npm run build` · `npm run test:e2e` (todos passando). Detalhes em `plan.md` §17.
 
@@ -17,7 +17,7 @@ Cada tarefa traz: **Req.** (requisito/critério) · **Dep.** (dependências) · 
   - Req.: spec 10.3 · Dep.: — · Arquivos: `docs/spec.md`, `docs/plan.md`
   - Pronto quando: cada decisão tem resposta registrada no spec. Se alguma mudar o modelo, `plan.md` é atualizado.
   - Testes: não se aplica (revisão de documento).
-  - **Situação:** padrões provisórios registrados no spec §10.3. Falta a resposta do dono, em especial D-01 (menores de idade), que bloqueia o lançamento público.
+  - **Situação:** padrões provisórios registrados no spec §10.3. Respostas do dono registradas em 30/12/2026 (D-01, D-02, D-03 e D-06). Lições abertas sem conta; versão Kids adiada. Falta confirmar a hospedagem (D-07, provável Vercel). Se `CADASTRO_ABERTO` voltar a `true`, D-01 precisa ser revista.
 
 - [ ] **T002 — Aprovar spec, plan e tasks com o dono do produto**
   - Req.: todos · Dep.: T001 · Pronto quando: aprovação registrada no histórico do repositório (PR aprovado).
@@ -34,7 +34,7 @@ Cada tarefa traz: **Req.** (requisito/critério) · **Dep.** (dependências) · 
   - Req.: plan 13 · Dep.: T003 · Arquivos: `.github/workflows/ci.yml`
   - Pronto quando: um PR executa lint → tipos → testes (com Postgres em serviço) → build, e falha se algum passo falhar.
   - Testes: PR de teste com um erro proposital é bloqueado.
-  - **Situação:** `.github/workflows/ci.yml` escrito (Postgres em serviço, lint → tipos → unidade → integração → build → E2E). Ainda não executado: o repositório não tem remoto no GitHub.
+  - **Situação:** `.github/workflows/ci.yml` escrito (Postgres em serviço, lint → tipos → unidade → integração → build → E2E). O remoto no GitHub já existe; a CI roda pela primeira vez no próximo push ou PR. Os mesmos passos passaram localmente em 30/12/2026.
 
 - [x] **T005 — Configurar banco e Prisma**
   - Req.: plan 6 · Dep.: T003 · Arquivos: `prisma/schema.prisma`, `docker-compose.yml` (Postgres local), `src/server/db.ts`
@@ -199,7 +199,7 @@ Cada tarefa traz: **Req.** (requisito/critério) · **Dep.** (dependências) · 
   - Req.: RF-002 · Dep.: T006 · Arquivos: `src/server/email.ts`
   - Pronto quando: há um fornecedor escolhido e registrado no plan; o e-mail de recuperação é enviado em homologação; há timeout de 10 s e o erro é registrado sem expor o motivo ao usuário.
   - Testes: unidade com o cliente de e-mail simulado; teste manual em homologação.
-  - **Situação:** `console` (dev, imprime o link) e Resend (timeout de 10 s, erro só no log) implementados. Falta escolher o fornecedor e testar em homologação.
+  - **Situação:** `console` (dev, imprime o link) e Resend (timeout de 10 s, erro só no log) implementados. Teste de unidade com o fornecedor simulado em `tests/unit/email.test.ts`. Com `console` em produção, o envio é recusado e o link não vai para o log. Falta escolher o fornecedor e testar em homologação.
 
 ## Fase 6 — Testes e segurança
 
@@ -219,16 +219,17 @@ Cada tarefa traz: **Req.** (requisito/critério) · **Dep.** (dependências) · 
   - Testes: axe no Playwright + roteiro manual.
   - **Situação:** axe sem violações sérias/críticas em entrar, cadastro, recuperar senha, painel, prática, resultado e nas 5 telas do dono; AC-030 automatizado (Tab por toda a tela Criar lição, todo controle com nome). Falta o roteiro manual com leitor de tela.
 
-- [ ] 🟡 **T063 — Revisão de segurança**
+- [x] **T063 — Revisão de segurança**
   - Req.: RNF-01, RNF-02, plan 9 · Dep.: T011, T017, T061
   - Pronto quando: o checklist da seção 9 do plan foi verificado item a item; `npm audit` não tem vulnerabilidades altas; os rate limits foram testados; os riscos restantes estão registrados no spec.
   - Testes: integração dos limites + relatório da revisão.
-  - **Situação:** feito: matriz de autorização (49 casos), rate limits testados (login, envios), CSRF por `Origin` testado, `npm audit --omit=dev` sem vulnerabilidades, logs sem segredos, tokens e sessões guardados como hash. Pendências registradas no plan §17.5 (CSP com `unsafe-inline`, confiança no `X-Forwarded-For`).
+  - **Situação:** feito: matriz de autorização (49 casos), rate limits testados (login, envios), CSRF por `Origin` testado, `npm audit --omit=dev` sem vulnerabilidades, logs sem segredos, tokens e sessões guardados como hash. Em 30/12/2026: CSP com nonce, plausibilidade à prova de teclas sem efeito, recuperação de senha sem diferença de tempo pelo envio do e-mail e dependências atualizadas (0 vulnerabilidades, inclusive de desenvolvimento). Risco restante no plan §17.5: confiança no `X-Forwarded-For`.
 
 - [ ] **T064 — Roteiro manual de compatibilidade (acentos e dispositivos)**
   - Req.: RNF-07, R-02, AC-031 · Dep.: T033
   - Pronto quando: o roteiro foi executado em Windows, macOS e Linux (Chrome e Firefox) e em um tablet, com os resultados registrados.
   - Testes: roteiro manual.
+  - **Situação:** roteiro pronto em `homologacao.md` §2; falta executar nos dispositivos.
 
 - [x] **T065 — Medição de desempenho da tela de prática**
   - Req.: RNF-04 · Dep.: T033
@@ -255,6 +256,85 @@ Cada tarefa traz: **Req.** (requisito/critério) · **Dep.** (dependências) · 
 - [ ] **T081 — Preparar produção**
   - Req.: plan 13, RNF-09 · Dep.: T080
   - Pronto quando: há ambiente de produção, backups diários confirmados, DONO inicial criado, rollback testado uma vez em homologação e os documentos atualizados com o estado real.
+
+## Fase 9 — Módulo de Músicas
+
+Especificação em [`spec-musicas.md`](spec-musicas.md); desenho em `plan.md` §18.
+
+- [ ] **T100 — Resolver DM-01 a DM-03**
+  - Dep.: dono do produto
+  - Pronto quando: as três decisões estão registradas em `spec-musicas.md` §10.2.
+  - Testes: não se aplica.
+  - **Situação:** em aberto. DM-03 bloqueia a T102; DM-02 bloqueia o uso de músicas reais.
+
+- [x] **T101 — Migração do módulo**
+  - Req.: §7 · Dep.: — · Arquivos: `prisma/schema.prisma`, `prisma/migrations/20261230200000_musicas`
+  - Pronto quando: a migração só adiciona, aplica no banco existente e o cliente é gerado.
+  - Testes: todas as suítes de integração rodam sobre ela.
+
+- [ ] **T102 — Armazenamento de capa e áudio**
+  - Req.: RNF-M1, RNF-M2, RNF-M5 · Dep.: T100 (DM-03), hospedagem · Arquivos: `src/server/storage`
+  - Pronto quando: upload só do dono, tipo checado pelo conteúdo, link de 1 hora por aluno e áudio fora do ar em até 5 min após arquivar.
+  - Testes: AC-041 (parte do áudio).
+  - **Situação:** não iniciada: aguarda a DM-03 e o fornecedor de armazenamento.
+
+- [x] **T103 — API de cadastro**
+  - Req.: RF-016, RF-018, RF-022, RF-026, RF-029 · Dep.: T101 · Arquivos: `src/server/validation/musica.ts`, `src/server/services/musicas.ts`, `app/api/admin/musicas`
+  - Pronto quando: validações, tradução, vocabulário, direitos e auditoria funcionam.
+  - Testes: AC-032, AC-033, AC-039, AC-040.
+
+- [x] **T104 — Posicionamento e desbloqueio**
+  - Req.: RF-017 · Dep.: T103 · Arquivos: `src/server/services/musicas.ts`, `src/server/services/praticaMusica.ts`
+  - Pronto quando: menu, nível ou os dois, com progresso compartilhado.
+  - Testes: AC-034, AC-035, AC-036, AC-041.
+
+- [x] **T105 — Módulo `sessao-musica`**
+  - Req.: RF-018, RF-021, RF-024, RF-025 · Dep.: — · Arquivos: `src/typing-engine/sessao-musica.ts`
+  - Pronto quando: linhas, etapas, modos, refrão, sem acento e replay, sem fórmula própria de PPM ou precisão.
+  - Testes: AC-045, AC-046, AC-047, AC-049, AC-050, AC-051 (unidade); AC-044 depende da T102.
+
+- [x] **T106 — API de prática e tentativa**
+  - Req.: RF-021, RF-025, RF-028 · Dep.: T104, T105 · Arquivos: `src/server/services/praticaMusica.ts`, `app/api/musicas`
+  - Pronto quando: o servidor recalcula o resultado e guarda o progresso.
+  - Testes: AC-036, AC-043, AC-051.
+
+- [ ] **T107 — Tela do dono**
+  - Req.: RF-016 a RF-019, RF-022, RF-026 · Dep.: T103 · Arquivos: `src/components/admin/FormMusica.tsx`, `app/(dono)/admin/musicas`
+  - Pronto quando: o dono cadastra e publica tudo numa tela.
+  - Testes: E2E da T112. "Marcar ouvindo" e AC-037 dependem da T102.
+  - **Situação:** cadastro, tradução, vocabulário, posicionamento e direitos prontos. Faltam capa, áudio, "modo permitido" e "marcar ouvindo" (T102).
+
+- [x] **T108 — Menu Músicas**
+  - Req.: RF-020 · Dep.: T104 · Arquivos: `src/components/MenuMusicas.tsx`, `app/musicas`
+  - Pronto quando: busca, filtros, estados do cartão e continuar.
+  - Testes: AC-035, AC-042, AC-043.
+
+- [ ] **T109 — Prática e player**
+  - Req.: RF-021, RF-027 · Dep.: T105, T106; player: T102 · Arquivos: `src/components/PraticaMusica.tsx`
+  - Pronto quando: prática linha a linha no tempo do aluno; player sincronizado.
+  - Testes: AC-038, AC-045; AC-044 e AC-053 dependem da T102.
+  - **Situação:** prática no tempo do aluno pronta. Faltam o player e o modo "Seguir a música" (T102).
+
+- [x] **T110 — Modos bilíngues**
+  - Req.: RF-023, RF-024, RF-026 · Dep.: T109 · Arquivos: `src/components/PraticaMusica.tsx`
+  - Pronto quando: três modos, duas etapas e vocabulário da linha.
+  - Testes: AC-048, AC-049, AC-050, AC-052, AC-054.
+
+- [x] **T111 — Resultado da música**
+  - Req.: RF-028 · Dep.: T106 · Arquivos: `src/components/ResultadoMusica.tsx`
+  - Pronto quando: precisões separadas, vocabulário e próxima lição.
+  - Testes: AC-051.
+
+- [x] **T112 — E2E do módulo**
+  - Dep.: T107 a T111 · Arquivos: `tests/e2e/musicas.spec.ts`
+  - Pronto quando: dono cadastra em inglês → aluno pratica com tradução → a trilha avança.
+  - Testes: AC-034, AC-036, AC-049, AC-050, AC-051.
+
+- [x] **T113 — Acessibilidade**
+  - Req.: RNF-M4 · Dep.: T109, T110
+  - Pronto quando: axe sem violações sérias, inglês com `lang="en"` e etapa anunciada.
+  - Testes: AC-055; o leitor de tela real entra no roteiro manual.
+  - **Situação:** axe sem violações sérias ou críticas no menu, na prática, no resultado e no cadastro. Player e leitor de tela real pendentes.
 
 ---
 

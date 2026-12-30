@@ -1,6 +1,7 @@
 /** Cadastro, login e recuperação de senha (RF-001, RF-002, T011, T012). */
 import { env } from "@/lib/env";
 import { db } from "@/server/db";
+import { depoisDaResposta } from "@/server/depois";
 import { enviarEmail } from "@/server/email";
 import { ehViolacaoUnicidade, ErroDominio, erros } from "@/server/http/erros";
 import { consumir, REGRAS } from "@/server/ratelimit";
@@ -70,13 +71,16 @@ export async function solicitarRecuperacao(ip: string, email: string): Promise<v
     }),
   ]);
   const link = `${env().APP_URL}/redefinir-senha?token=${encodeURIComponent(token)}`;
-  await enviarEmail({
-    para: usuario.email,
-    assunto: "Teclar: redefinição de senha",
-    texto:
-      `Olá, ${usuario.nome}.\n\nPara criar uma nova senha, acesse o link abaixo (válido por 60 minutos):\n${link}\n\n` +
-      `Se você não pediu a troca, ignore este e-mail.`,
-  });
+  // Esperar o fornecedor de e-mail aqui revelaria, pelo tempo de resposta, que a conta existe.
+  await depoisDaResposta(() =>
+    enviarEmail({
+      para: usuario.email,
+      assunto: "Teclar: redefinição de senha",
+      texto:
+        `Olá, ${usuario.nome}.\n\nPara criar uma nova senha, acesse o link abaixo (válido por 60 minutos):\n${link}\n\n` +
+        `Se você não pediu a troca, ignore este e-mail.`,
+    }),
+  );
 }
 
 export async function redefinirSenha(token: string, novaSenha: string): Promise<void> {

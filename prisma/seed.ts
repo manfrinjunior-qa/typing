@@ -32,7 +32,7 @@ const NIVEIS: Array<{ nome: string; descricao: string; licoes: LicaoSeed[] }> = 
       { titulo: "Teclas D e K", tipo: "TECLAS", conteudo: "ddd kkk dkd kdk fdk jkd dfjk kjfd", teclasFoco: ["d", "k"], metaPpm: 12, metaPrecisao: 90 },
       { titulo: "Teclas S e L", tipo: "TECLAS", conteudo: "sss lll sls lsl sdl kls slkd dlks", teclasFoco: ["s", "l"], metaPpm: 12, metaPrecisao: 90 },
       { titulo: "Teclas A e Ç", tipo: "TECLAS", conteudo: "aaa ççç aça çaç asç lça açsl çlas", teclasFoco: ["a", "ç"], metaPpm: 12, metaPrecisao: 90 },
-      { titulo: "Palavras da fileira base", tipo: "PALAVRAS", conteudo: "sala falsa asa jaja fada salada\n\nlaje gala saga falha alfa jaca", teclasFoco: ["a", "s", "d", "f", "g", "h", "j", "k", "l"], metaPpm: 15, metaPrecisao: 92 },
+      { titulo: "Palavras da fileira base", tipo: "PALAVRAS", conteudo: "sala falsa asa jaja fada salada\n\ngala saga alfa fala haja", teclasFoco: ["a", "s", "d", "f", "g", "h", "j", "k", "l"], metaPpm: 15, metaPrecisao: 92 },
     ],
   },
   {
@@ -41,7 +41,7 @@ const NIVEIS: Array<{ nome: string; descricao: string; licoes: LicaoSeed[] }> = 
     licoes: [
       { titulo: "Teclas E e I", tipo: "TECLAS", conteudo: "eee iii eie iei dei kik sei lei", teclasFoco: ["e", "i"], metaPpm: 15, metaPrecisao: 92 },
       { titulo: "Teclas R e U", tipo: "TECLAS", conteudo: "rrr uuu rur uru rua sur ruge furo", teclasFoco: ["r", "u"], metaPpm: 15, metaPrecisao: 92 },
-      { titulo: "Palavras da fileira superior", tipo: "PALAVRAS", conteudo: "pato rio tela quero porta sete rua\n\nfruta prato pipoca torre leite tipo", teclasFoco: ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"], metaPpm: 18, metaPrecisao: 93 },
+      { titulo: "Palavras da fileira superior", tipo: "PALAVRAS", conteudo: "pato rio tela quero porta sete rua\n\nfruta prato pirata torre leite tipo", teclasFoco: ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"], metaPpm: 18, metaPrecisao: 93 },
     ],
   },
   {

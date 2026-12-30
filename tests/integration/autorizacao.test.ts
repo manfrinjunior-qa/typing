@@ -17,6 +17,11 @@ import * as iniciar from "../../app/api/licoes/[id]/iniciar/route";
 import * as historico from "../../app/api/licoes/[id]/historico/route";
 import * as tentativas from "../../app/api/tentativas/route";
 import * as tentativa from "../../app/api/tentativas/[id]/route";
+import * as adminMusicas from "../../app/api/admin/musicas/route";
+import * as adminMusica from "../../app/api/admin/musicas/[id]/route";
+import * as adminMusicaAcao from "../../app/api/admin/musicas/[id]/[acao]/route";
+import * as tentativasMusica from "../../app/api/musicas/tentativas/route";
+import * as progressoMusica from "../../app/api/musicas/[id]/progresso/route";
 import { criarLicao, criarNivel, criarUsuario, ctx, requisicao } from "./helpers";
 
 type Papel = "ANONIMO" | "ALUNO" | "DONO";
@@ -33,6 +38,20 @@ type Ids = { nivelId: string; licaoId: string };
 
 const SO_DONO = { ANONIMO: 401, ALUNO: 403 } as const;
 const SO_ALUNO = { ANONIMO: 401, DONO: 403 } as const;
+
+const MUSICA = {
+  titulo: "Lua",
+  artista: "Banda Inventada",
+  genero: "Pop",
+  dificuldade: "FACIL",
+  idioma: "PT",
+  linhas: [{ texto: "abc" }],
+  metaPpm: 1,
+  metaPrecisao: 1,
+  noMenu: true,
+  nivelId: null,
+  ordem: 1,
+};
 
 const casos: Caso[] = [
   { nome: "GET /api/admin/niveis", handler: adminNiveis.GET as Handler, metodo: "GET", esperado: { ...SO_DONO, DONO: 200 } },
@@ -116,6 +135,40 @@ const casos: Caso[] = [
     handler: tentativa.GET as Handler,
     metodo: "GET",
     params: () => ({ id: randomUUID() }),
+    esperado: { ...SO_ALUNO, ALUNO: 404 },
+  },
+  { nome: "GET /api/admin/musicas", handler: adminMusicas.GET as Handler, metodo: "GET", esperado: { ...SO_DONO, DONO: 200 } },
+  { nome: "POST /api/admin/musicas", handler: adminMusicas.POST as Handler, metodo: "POST", body: () => ({ musica: MUSICA }), esperado: { ...SO_DONO, DONO: 201 } },
+  // música inexistente: quem tem o papel passa da autorização e recebe 404
+  { nome: "GET /api/admin/musicas/:id", handler: adminMusica.GET as Handler, metodo: "GET", params: () => ({ id: randomUUID() }), esperado: { ...SO_DONO, DONO: 404 } },
+  {
+    nome: "PATCH /api/admin/musicas/:id",
+    handler: adminMusica.PATCH as Handler,
+    metodo: "PATCH",
+    params: () => ({ id: randomUUID() }),
+    body: () => ({ musica: MUSICA }),
+    esperado: { ...SO_DONO, DONO: 404 },
+  },
+  {
+    nome: "POST /api/admin/musicas/:id/arquivar",
+    handler: adminMusicaAcao.POST as Handler,
+    metodo: "POST",
+    params: () => ({ id: randomUUID(), acao: "arquivar" }),
+    esperado: { ...SO_DONO, DONO: 404 },
+  },
+  {
+    nome: "POST /api/musicas/tentativas",
+    handler: tentativasMusica.POST as Handler,
+    metodo: "POST",
+    body: () => ({ id: randomUUID(), musicaId: randomUUID(), versao: 1, modo: null, registro: [[0, "a"]] }),
+    esperado: { ...SO_ALUNO, ALUNO: 404 },
+  },
+  {
+    nome: "PUT /api/musicas/:id/progresso",
+    handler: progressoMusica.PUT as Handler,
+    metodo: "PUT",
+    params: () => ({ id: randomUUID() }),
+    body: () => ({ versao: 1, modo: null, registro: [] }),
     esperado: { ...SO_ALUNO, ALUNO: 404 },
   },
 ];

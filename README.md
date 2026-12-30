@@ -6,6 +6,7 @@ Plataforma web de treino de digitação por níveis. O **aluno** segue uma trilh
 - Arquitetura e decisões: [`docs/plan.md`](docs/plan.md)
 - Tarefas e estado de cada uma: [`docs/tasks.md`](docs/tasks.md)
 - Contratos da API: [`docs/api.md`](docs/api.md)
+- Roteiro de homologação: [`docs/homologacao.md`](docs/homologacao.md)
 
 ## Stack
 
@@ -29,7 +30,8 @@ npm run dev                   # http://localhost:3000
 ```
 
 - Entre como dono com `SEED_DONO_EMAIL` / `SEED_DONO_SENHA` → `/admin`.
-- Crie uma conta de aluno em `/cadastro` → `/painel`.
+- Pratique sem conta em `/`: todas as lições publicadas ficam abertas. O progresso do aluno fica só no navegador dele (`src/lib/progressoLocal.ts`).
+- Contas de aluno (`/cadastro` → `/painel`) só existem com `CADASTRO_ABERTO=true`.
 - Sem `--exemplo`, a seed cria só o dono e os 6 níveis vazios (o conteúdo real vem do dono).
 - Em desenvolvimento, o e-mail de recuperação de senha é impresso no terminal (`EMAIL_PROVIDER=console`).
 
@@ -43,9 +45,10 @@ Já tem um Postgres? Aponte `DATABASE_URL` para ele e pule o `npm run db`.
 | `npm run lint` · `npm run typecheck` | ESLint · `tsc --noEmit` |
 | `npm test` | Testes de unidade (motor, teclado ABNT2, regras de desbloqueio, fila, datas) |
 | `npm run test:integration` | Integração: chama os handlers reais contra um Postgres isolado (porta 54330, sobe sozinho) |
-| `npm run test:e2e` | Playwright no Chromium + axe. Requer o banco de dev com `seed -- --exemplo`; sobe `npm run start` se não houver servidor |
+| `npm run test:e2e` | Playwright no Chromium + axe. Requer `CADASTRO_ABERTO=true` no servidor e o banco com `seed -- --exemplo` (os testes criam alunos nele); sobe `npm run start` se não houver servidor |
 | `npm run db` · `db:deploy` · `db:migrate` | Postgres local · aplicar migrações · criar migração nova |
 | `npm run seed [-- --exemplo]` | Seed idempotente |
+| `npm run manutencao` | Limpeza: registro de toques com mais de 90 dias, sessões, tokens e limites vencidos |
 
 Na primeira vez do E2E: `npx playwright install chromium`.
 
@@ -55,7 +58,7 @@ Na primeira vez do E2E: `npx playwright install chromium`.
 |---|---|
 | `DATABASE_URL` | Conexão PostgreSQL (obrigatória) |
 | `APP_URL` | URL pública: link de recuperação de senha e checagem de `Origin` (CSRF) |
-| `CADASTRO_ABERTO` | `true` permite autocadastro de alunos; `false` = somente por convite (decisão D-03) |
+| `CADASTRO_ABERTO` | `false` (padrão): lições abertas sem conta, login só do dono. `true`: também permite contas de aluno, com trilha e progresso (D-03) |
 | `SEED_DONO_EMAIL`, `SEED_DONO_SENHA`, `SEED_DONO_NOME` | Primeiro DONO, criado pela seed (não existe tela pública para isso) |
 | `EMAIL_PROVIDER` | `console` (dev) ou `resend` |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Envio real de e-mail (quando `resend`) |
@@ -89,3 +92,5 @@ tests/                unit · integration · e2e
 3. `npm run seed` uma vez para criar o DONO.
 4. HTTPS obrigatório: o cookie de sessão sai com `Secure` e o HSTS é enviado quando `NODE_ENV=production`.
 5. Atrás de proxy/CDN, garanta que `X-Forwarded-For` seja definido pela infraestrutura (o rate limit usa o IP).
+6. Agende `npm run manutencao` uma vez por dia (retenção de 90 dias do registro de toques).
+7. Configure `EMAIL_PROVIDER=resend`, `RESEND_API_KEY` e `EMAIL_FROM`: com `console`, nenhum e-mail é enviado em produção.

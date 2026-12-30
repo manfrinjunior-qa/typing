@@ -122,6 +122,7 @@ export default async function PaginaLicoes({ searchParams }: { searchParams: Pro
                           id={l.id}
                           titulo={l.titulo}
                           status={l.status}
+                          musicaId={l.musicaId}
                           ordemAnterior={i > 0 ? ordens[i - 1]! : null}
                           ordemSeguinte={i >= 0 && i < ordens.length - 1 ? ordens[i + 1]! : null}
                         />

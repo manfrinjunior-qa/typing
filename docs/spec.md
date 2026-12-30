@@ -379,13 +379,13 @@ Para a implementação não parar, cada decisão recebeu um **padrão provisóri
 
 | ID | Pergunta | O que depende dela | Padrão adotado no MVP | Custo de mudar |
 |---|---|---|---|---|
-| D-01 | Haverá alunos **menores de 18 anos**? | Fluxo de consentimento dos responsáveis (LGPD art. 14) e campos do cadastro (RF-001) | Público adulto; nenhum dado além de nome e e-mail é coletado | Médio: novo campo e fluxo de consentimento no cadastro. **Bloqueia o lançamento público se a resposta for "sim".** |
-| D-02 | Existe **professor/turma**? | Modelo de dados, papéis e telas extras | Não. Só `ALUNO` e `DONO`; "Turmas" do protótipo ficou fora | Médio: novo papel e tabela de turmas |
-| D-03 | O cadastro é **aberto** ou por **convite**? | RF-001 | Aberto, controlado pela variável `CADASTRO_ABERTO` (`false` fecha o autocadastro) | Baixo para fechar; convite por e-mail ainda não existe |
+| D-01 | Haverá alunos **menores de 18 anos**? | Fluxo de consentimento dos responsáveis (LGPD art. 14) e campos do cadastro (RF-001) | **Decidido (30/12/2026): lições abertas, sem conta de aluno.** Nenhum dado do visitante é gravado, então não há cadastro a consentir. A versão Kids foi adiada | Médio: novo campo e fluxo de consentimento no cadastro. **Bloqueia o lançamento público se a resposta for "sim".** |
+| D-02 | Existe **professor/turma**? | Modelo de dados, papéis e telas extras | **Decidido (30/12/2026): não.** Só `ALUNO` e `DONO`; "Turmas" do protótipo ficou fora | Médio: novo papel e tabela de turmas |
+| D-03 | O cadastro é **aberto** ou por **convite**? | RF-001 | **Decidido (30/12/2026): sem cadastro.** Qualquer pessoa pratica qualquer lição publicada, sem login nem bloqueio; só o DONO entra. `CADASTRO_ABERTO=true` reativa as contas de aluno, com trilha e progresso | Baixo para fechar; convite por e-mail ainda não existe |
 | D-04 | Haverá **cobrança**? Como? | Integração de pagamento e regras de acesso | Sem cobrança | Alto, mas isolado |
 | D-05 | Os tipos de lição precisam de regras diferentes entre si? | RF-006 | Mesma regra para os 4 primeiros tipos (diferença só de rótulo); Desafio de tempo é cíclico | Baixo: regras por tipo ficam em `configDaLicao` |
-| D-06 | **Uma** plataforma ou **várias escolas** (multi-inquilino)? | Arquitetura e modelo de dados | Uma plataforma, um conjunto de níveis | Médio: migração expansiva com `escolaId` (R-01) |
-| D-07 | Existe preferência de **tecnologia ou hospedagem**? | `plan.md` | Stack do `plan.md` (Next.js + PostgreSQL). Hospedagem **não escolhida** | — |
+| D-06 | **Uma** plataforma ou **várias escolas** (multi-inquilino)? | Arquitetura e modelo de dados | **Decidido (30/12/2026): uma plataforma única**, um conjunto de níveis | Médio: migração expansiva com `escolaId` (R-01) |
+| D-07 | Existe preferência de **tecnologia ou hospedagem**? | `plan.md` | Stack do `plan.md` (Next.js + PostgreSQL). Hospedagem **provável: Vercel, ainda não confirmada** (30/12/2026) | — |
 
 ### 10.4 Informações a confirmar
 - Volume esperado de alunos (ordem de grandeza) para dimensionar a hospedagem.

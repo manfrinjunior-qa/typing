@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { FormLicao } from "@/components/admin/FormLicao";
 import { exigirPagina } from "@/server/auth/pagina";
 import { db } from "@/server/db";
@@ -22,6 +22,7 @@ export default async function EditarLicao({
     searchParams,
   ]);
   if (!licao) notFound();
+  if (licao.musicaId || licao.tipo === "MUSICA") redirect(`/admin/musicas/${licao.musicaId}`);
 
   return (
     <>

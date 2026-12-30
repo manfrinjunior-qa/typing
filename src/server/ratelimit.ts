@@ -16,6 +16,8 @@ export const REGRAS = {
   recuperacaoPorIp: { limite: 5, janelaS: 15 * 60 },
   /** 60 envios de tentativa por hora por aluno (RNF-02) */
   tentativasPorAluno: { limite: 60, janelaS: 60 * 60 },
+  /** uma gravação por linha de música concluída */
+  progressoMusicaPorAluno: { limite: 1000, janelaS: 60 * 60 },
 } satisfies Record<string, Regra>;
 
 /** Conta um evento e lança 429 se a regra for excedida. */

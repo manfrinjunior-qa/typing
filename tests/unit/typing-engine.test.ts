@@ -194,6 +194,28 @@ describe("plausibilidade e reprodução (RF-012)", () => {
   });
 });
 
+describe("teclas sem efeito não burlam a plausibilidade (P-06)", () => {
+  const texto = "fff jjj fjf";
+  const rapido = (inicio: number) => [...texto].map((key, i) => ({ t: inicio + i, key }));
+
+  it("recusa Backspace inicial seguido de espera e digitação instantânea", () => {
+    expect(reproduzir(cfg(texto), [{ t: 0, key: "Backspace" }, ...rapido(60000)]).ok).toBe(false);
+  });
+  it("recusa início adiado perto do tempo limite", () => {
+    const config = cfg("ab", { tempoLimiteMs: 30000, ciclico: true });
+    expect(reproduzir(config, [{ t: 0, key: "Backspace" }, { t: 29999, key: "a" }]).ok).toBe(false);
+  });
+  it("recusa teclas sem efeito intercaladas para inflar a contagem de tempo", () => {
+    const registro = [{ t: 0, key: "f" }, ...rapido(1).slice(1), { t: 60000, key: "Shift" }];
+    expect(reproduzir(cfg(texto), registro).ok).toBe(false);
+  });
+  it("aceita Backspace sem efeito no meio de uma digitação normal", () => {
+    const registro = [...texto].map((key, i) => ({ t: i * 100, key }));
+    registro.splice(3, 0, { t: 250, key: "Backspace" });
+    expect(reproduzir(cfg(texto), registro).ok).toBe(true);
+  });
+});
+
 describe("teclasComMaisErros", () => {
   it("ordena por erros e indica a troca mais frequente", () => {
     expect(teclasComMaisErros({ c: { v: 2 }, m: { n: 1 }, a: { s: 1, d: 3 } })).toEqual([

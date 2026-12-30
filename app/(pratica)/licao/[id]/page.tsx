@@ -1,19 +1,33 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { Pratica } from "@/components/Pratica";
 import { SincronizadorFila } from "@/components/SincronizadorFila";
-import { exigirPagina } from "@/server/auth/pagina";
+import { env } from "@/lib/env";
+import { usuarioAtual } from "@/server/auth/pagina";
 import { ErroDominio } from "@/server/http/erros";
-import { iniciarLicao, type InicioLicao } from "@/server/services/pratica";
+import { iniciarLicao, proximaSemRegistro, type InicioLicao } from "@/server/services/pratica";
+import { musicaDaLicao } from "@/server/services/praticaMusica";
 import { ROTULO_TIPO, type TipoLicaoValor } from "@/server/validation/conteudo";
 
 export const metadata = { title: "Praticar" };
 export const dynamic = "force-dynamic";
 
-export default async function PaginaLicao({ params }: { params: Promise<{ id: string }> }) {
-  const usuario = await exigirPagina("ALUNO", "DONO");
+export default async function PaginaLicao({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ de?: string | string[] }>;
+}) {
+  const sessao = await usuarioAtual();
+  // Sem contas de aluno (CADASTRO_ABERTO=false), só o dono é diferente de um visitante.
+  const usuario = sessao?.papel === "ALUNO" && !env().CADASTRO_ABERTO ? null : sessao;
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+
+  const daLista = (await searchParams).de === "lista";
+  const musicaId = await musicaDaLicao(id);
+  if (musicaId) redirect(`/musicas/${musicaId}?de=${daLista ? "lista" : "trilha"}`);
 
   let inicio: InicioLicao;
   try {
@@ -38,6 +52,15 @@ export default async function PaginaLicao({ params }: { params: Promise<{ id: st
     throw e;
   }
 
+  // O dono volta para onde estava: a lista de lições ou o formulário da lição.
+  const voltar = !inicio.previa
+    ? { voltarPara: "/painel", rotuloVoltar: "Voltar ao painel" }
+    : !usuario
+      ? { voltarPara: "/", rotuloVoltar: "Todas as lições" }
+      : daLista
+        ? { voltarPara: "/admin/licoes", rotuloVoltar: "Voltar às lições" }
+        : { voltarPara: `/admin/licoes/${inicio.licao.id}`, rotuloVoltar: "Voltar à lição" };
+
   return (
     <>
       {!inicio.previa && <SincronizadorFila />}
@@ -47,7 +70,9 @@ export default async function PaginaLicao({ params }: { params: Promise<{ id: st
         dados={{
           ...inicio,
           rotuloTipo: ROTULO_TIPO[inicio.licao.tipo as TipoLicaoValor],
-          voltarPara: inicio.previa ? `/admin/licoes/${inicio.licao.id}` : "/painel",
+          ...voltar,
+          visitante: !usuario,
+          proximaSemRegistro: inicio.previa ? await proximaSemRegistro(inicio.licao.id, !!usuario) : null,
         }}
       />
     </>

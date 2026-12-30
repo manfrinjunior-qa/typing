@@ -1,31 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Estrelas } from "@/components/Estrelas";
 import { Icone } from "@/components/Icone";
 import { formatarDuracao } from "@/lib/datas";
+import { formatarNumero as fmt, formatarPrecisao as fmtPrecisao } from "@/lib/formato";
 import { exigirPagina } from "@/server/auth/pagina";
 import { ErroDominio } from "@/server/http/erros";
 import { detalheResultado, type DetalheResultado } from "@/server/services/aluno";
 
 export const metadata = { title: "Resultado" };
-
-const fmt = (n: number, casas = 0) => n.toLocaleString("pt-BR", { maximumFractionDigits: casas });
-
-/** Precisão: arredonda na tela, mas mostra uma casa se o arredondamento esconderia que a meta não foi batida. */
-function fmtPrecisao(p: number, meta: number) {
-  return Math.round(p) >= meta && p < meta ? fmt(p, 1) : fmt(Math.round(p));
-}
-
-function Estrelas({ n }: { n: number }) {
-  return (
-    <div className="estrelas" role="img" aria-label={`${n} de 3 estrelas`}>
-      {[1, 2, 3].map((i) => (
-        <span key={i} className={`estrela ${i <= n ? "estrela--cheia" : ""}`}>
-          <Icone nome="estrela" tamanho={44} />
-        </span>
-      ))}
-    </div>
-  );
-}
 
 function Grafico({ historico, atualId }: { historico: DetalheResultado["historico"]; atualId: string }) {
   const max = Math.max(...historico.map((t) => t.ppm), 1);

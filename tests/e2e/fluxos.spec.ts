@@ -57,6 +57,16 @@ test("AC-014 e AC-015: erro marca a letra, avança o cursor e Backspace desligad
   await expect(page.locator(".estatistica__valor--erro")).toHaveText("1");
 });
 
+test("Backspace antes da primeira letra não liga o cronômetro nem invalida a tentativa", async ({ page }) => {
+  await cadastrarAluno(page);
+  const { texto } = await abrirPrimeiraLicao(page);
+  await page.keyboard.press("Backspace");
+  await page.waitForTimeout(1200);
+  await expect(page.getByRole("timer")).toHaveText("00:00");
+  await page.keyboard.type(texto, { delay: 35 });
+  await expect(page).toHaveURL(/\/resultado\//, { timeout: 15_000 });
+});
+
 test("AC-016: perder o foco da janela pausa a lição e esconde o texto", async ({ page }) => {
   await cadastrarAluno(page);
   const { texto } = await abrirPrimeiraLicao(page);
@@ -119,6 +129,42 @@ test("dono: validação do formulário, publicação e pré-visualização sem g
   // limpeza
   const r = await page.request.post(`/api/admin/licoes/${id}/arquivar`, { headers: { origin: "http://localhost:3000" } });
   expect(r.status()).toBe(200);
+});
+
+test("dono: testa uma lição pela lista até o resultado, sem gravar tentativa (AC-012)", async ({ page }) => {
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill(DONO.email);
+  await page.getByLabel("Senha").fill(DONO.senha);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+
+  const posts: string[] = [];
+  page.on("request", (r) => r.method() === "POST" && r.url().includes("/api/tentativas") && posts.push(r.url()));
+
+  await page.goto("/admin/licoes?status=PUBLICADA");
+  await page.getByRole("link", { name: "Testar Teclas F e J" }).click();
+  await expect(page).toHaveURL(/\/licao\//);
+  const area = page.getByRole("textbox", { name: /Área de digitação/ });
+  await expect(area).toBeFocused();
+  const texto = (await area.textContent())!;
+  // erra o primeiro toque de propósito para conferir as teclas com mais erros
+  await page.keyboard.type(`j${texto.slice(1)}`, { delay: 40 });
+
+  await expect(page.getByRole("heading", { name: "Meta atingida!" })).toBeVisible();
+  await expect(page.getByText("nenhuma tentativa foi gravada")).toBeVisible();
+  await expect(page.getByText("1 erro · trocou por J")).toBeVisible();
+
+  await page.getByRole("button", { name: "Repetir teste" }).click();
+  await expect(area).toBeFocused();
+  await expect(page.getByText("0%", { exact: true })).toBeVisible();
+  await page.keyboard.type(texto, { delay: 40 });
+  const proxima = page.getByRole("link", { name: "Testar próxima lição" });
+  const tituloProxima = (await proxima.getAttribute("title"))!; // a ordem da trilha pode ter sido mudada pelo dono
+  await proxima.click();
+  await expect(page.getByRole("heading", { level: 1, name: tituloProxima })).toBeVisible();
+  await page.getByRole("link", { name: "Voltar às lições" }).click();
+  await expect(page).toHaveURL(/\/admin\/licoes$/);
+  expect(posts).toHaveLength(0);
 });
 
 test.describe("AC-031: dispositivo sem teclado físico", () => {

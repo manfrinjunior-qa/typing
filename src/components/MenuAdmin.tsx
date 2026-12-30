@@ -7,6 +7,7 @@ const ITENS = [
   { href: "/admin", rotulo: "Visão geral", exato: true },
   { href: "/admin/niveis", rotulo: "Níveis" },
   { href: "/admin/licoes", rotulo: "Lições" },
+  { href: "/admin/musicas", rotulo: "Músicas" },
   { href: "/admin/alunos", rotulo: "Alunos" },
 ];
 
