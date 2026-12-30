@@ -45,16 +45,27 @@ test("fluxo principal: cadastro → praticar → resultado → próxima lição 
   await expect(page.getByText("Concluída").first()).toBeVisible();
 });
 
-test("AC-014 e AC-015: erro marca a letra, avança o cursor e Backspace desligado não muda nada", async ({ page }) => {
+test("AC-014 e AC-015: erro trava na letra com o tempo correndo, até digitar a certa; Backspace desligado não muda nada", async ({ page }) => {
   await cadastrarAluno(page);
   const { texto } = await abrirPrimeiraLicao(page);
   const errado = texto[0] === "x" ? "y" : "x";
   await page.keyboard.press(errado);
-  await expect(page.locator(".texto-licao__c--erro")).toHaveCount(1);
-  await expect(page.locator(".texto-licao__c").nth(1)).toHaveClass(/--cursor/);
+  const letra = (i: number) => page.locator(".texto-licao__c").nth(i);
+  await expect(letra(0)).toHaveClass(/--cursor.*--travado/);
+  await expect(page.getByText("Tecla errada. Digite:")).toBeVisible();
   await page.keyboard.press("Backspace");
-  await expect(page.locator(".texto-licao__c").nth(1)).toHaveClass(/--cursor/);
+  await expect(letra(0)).toHaveClass(/--travado/);
   await expect(page.locator(".estatistica__valor--erro")).toHaveText("1");
+  await expect(page.getByRole("timer")).not.toHaveText("00:00"); // travado, mas o tempo corre
+  // segurar uma tecla errada conta um erro só
+  await page.keyboard.down(errado);
+  await page.keyboard.down(errado);
+  await page.keyboard.up(errado);
+  await expect(page.locator(".estatistica__valor--erro")).toHaveText("2");
+  await page.keyboard.press(texto[0]!);
+  await expect(letra(0)).toHaveClass(/--ok/);
+  await expect(letra(1)).toHaveClass(/--cursor/);
+  await expect(page.getByText("Tecla errada. Digite:")).toHaveCount(0);
 });
 
 test("Backspace antes da primeira letra não liga o cronômetro nem invalida a tentativa", async ({ page }) => {
@@ -148,7 +159,7 @@ test("dono: testa uma lição pela lista até o resultado, sem gravar tentativa 
   await expect(area).toBeFocused();
   const texto = (await area.textContent())!;
   // erra o primeiro toque de propósito para conferir as teclas com mais erros
-  await page.keyboard.type(`j${texto.slice(1)}`, { delay: 40 });
+  await page.keyboard.type(`j${texto}`, { delay: 40 });
 
   await expect(page.getByRole("heading", { name: "Meta atingida!" })).toBeVisible();
   await expect(page.getByText("nenhuma tentativa foi gravada")).toBeVisible();

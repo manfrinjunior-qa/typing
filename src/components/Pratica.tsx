@@ -24,7 +24,7 @@ import {
   type ToqueCompacto,
 } from "@/typing-engine";
 import { Icone } from "./Icone";
-import { assinarPonteiro, ativoAgora, Caractere, dicaProximaTecla, ehSoToque, type Relogio } from "./praticaComum";
+import { assinarPonteiro, ativoAgora, Caractere, ehSoToque, ProximaTecla, type Relogio } from "./praticaComum";
 import { ResultadoLocal } from "./ResultadoLocal";
 import { LegendaDedos } from "./TeclaCor";
 import { TecladoVirtual } from "./TecladoVirtual";
@@ -208,6 +208,7 @@ export function Pratica({ dados }: { dados: DadosPratica }) {
         return;
       }
       e.preventDefault(); // evita rolar com espaço e a busca rápida do Firefox com ' e /
+      if (e.repeat) return; // tecla segurada conta uma vez, senão um erro viraria dezenas
       const atual = estadoRef.current;
       if (atual.fim !== null || relogio.current.pausadoDesde !== null) return;
 
@@ -349,15 +350,7 @@ export function Pratica({ dados }: { dados: DadosPratica }) {
               </div>
 
               <div className="area-texto__rodape">
-                <span>
-                  {proximo !== null ? (
-                    <>
-                      Próxima tecla: <strong style={{ fontFamily: "var(--fonte-mono)" }}>{dicaProximaTecla(proximo)}</strong>
-                    </>
-                  ) : (
-                    "Lição concluída"
-                  )}
-                </span>
+                {proximo !== null ? <ProximaTecla c={proximo} travado={estado.marcas[estado.pos] === "erro"} /> : <span>Lição concluída</span>}
                 <span className="legenda">
                   <span className="legenda__amostra" style={{ background: "var(--erro-suave)", borderColor: "#f3b597" }} />
                   Erro

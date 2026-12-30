@@ -170,9 +170,9 @@ describe("prática (RF-021, RF-025, RF-028)", () => {
     const { criar, praticar } = await cenario();
     const m = await criar();
     const id = randomUUID();
-    const registro = registroPerfeito(COMPLETO.replace("sol quente", "xxx quente"));
+    const registro = registroPerfeito(COMPLETO.replace("sol quente", "xxxsol quente"));
     const r = await json(await praticar(m.id, { id, registro }));
-    expect(r).toMatchObject({ aprovada: false, estrelas: 0, precisao: 100, precisaoTraducao: 83.3 });
+    expect(r).toMatchObject({ aprovada: false, estrelas: 0, precisao: 100, precisaoTraducao: 85.7 });
     expect(await db.tentativa.findUnique({ where: { id } })).toMatchObject({
       textoUsado: "blue sky\nwarm sun",
       traducaoUsada: "céu azul\nsol quente",

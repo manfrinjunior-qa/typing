@@ -13,7 +13,7 @@ import {
   type Toque,
   type ToqueCompacto,
 } from "./motor";
-import { aprovou, calcularPpm, calcularPrecisao, estrelas } from "./regras";
+import { MAX_TOQUES_REGISTRO, aprovou, calcularPpm, calcularPrecisao, estrelas } from "./regras";
 import { normalizarTecla } from "./teclas";
 
 export const MODOS_INGLES = ["INGLES", "VER", "DIGITAR"] as const;
@@ -124,7 +124,8 @@ export function avaliar(m: Pick<MetricasMusica, "ppm" | "precisao" | "precisaoTr
 /** Toques das linhas concluídas: o que se guarda para continuar depois do começo da linha atual. */
 export function registroConcluido(s: Sessao, registro: readonly ToqueCompacto[]): ToqueCompacto[] {
   const linha = linhasConcluidas(s);
-  const n = s.etapas.filter((e) => e.linha < linha).reduce((total, e) => total + [...e.texto].length, 0);
+  // inclui os toques errados, que não avançam o cursor
+  const n = s.concluidas.reduce((total, e, i) => total + (s.etapas[i]!.linha < linha ? e.toquesTotal : 0), 0);
   return registro.slice(0, n);
 }
 
@@ -141,7 +142,8 @@ export function reproduzirSessao(
   let sessao = criarSessao(cfg);
   const total = sessao.etapas.reduce((n, e) => n + [...e.texto].length, 0);
   const toques = registro.map(([t, key]) => ({ t, key }));
-  const p = plausivel(toques, total);
+  // cada letra pode ter alguns erros antes do acerto
+  const p = plausivel(toques, Math.max(MAX_TOQUES_REGISTRO, total * 2));
   if (!p.ok) return p;
   for (const toque of toques) {
     const nova = aplicarNaSessao(sessao, toque, cfg.semAcento);

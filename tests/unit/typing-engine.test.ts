@@ -33,12 +33,23 @@ describe("motor de digitação", () => {
     expect(metricas(estado, 5000).duracaoMs).toBe(0);
   });
 
-  it("AC-014: tecla errada marca erro, avança o cursor e conta 1 erro", () => {
-    const { estado } = digitar(cfg("am"), ["a", "n"]);
+  it("AC-014: tecla errada conta erro e trava o cursor até a letra certa", () => {
+    const config = cfg("am");
+    const { estado } = digitar(config, ["a", "n", "b", "n"]);
     expect(estado.marcas).toEqual(["ok", "erro"]);
-    expect(estado.pos).toBe(2);
-    expect(estado.erros).toBe(1);
-    expect(estado.errosPorTecla).toEqual({ m: { n: 1 } });
+    expect(estado.pos).toBe(1);
+    expect(estado.fim).toBeNull();
+    expect(estado.erros).toBe(3);
+    expect(estado.errosPorTecla).toEqual({ m: { n: 2, b: 1 } });
+    // o tempo parado no erro entra na conta
+    const certo = aplicar(estado, { t: 5000, key: "m" }, config);
+    expect(certo.marcas).toEqual(["ok", "ok"]);
+    expect(metricas(certo)).toMatchObject({ duracaoMs: 5000, precisao: 40, erros: 3, caracteresCorretos: 2 });
+  });
+
+  it("errar logo a primeira letra já liga o tempo", () => {
+    const { estado } = digitar(cfg("ab"), ["x"]);
+    expect(metricas(estado, 3000).duracaoMs).toBe(3000);
   });
 
   it("AC-015: Backspace desligado não muda nada", () => {
@@ -48,7 +59,7 @@ describe("motor de digitação", () => {
     expect(depois).toBe(estado);
   });
 
-  it("Backspace ligado volta o cursor sem descontar o erro", () => {
+  it("Backspace ligado num erro limpa a marca, não volta o cursor e não desconta o erro", () => {
     const config = cfg("abc", { permiteBackspace: true });
     const { estado } = digitar(config, ["a", "x", "Backspace", "b", "c"]);
     expect(estado.erros).toBe(1);
@@ -78,7 +89,7 @@ describe("motor de digitação", () => {
   });
 
   it("AC-018: 200 toques com 10 errados = 95% de precisão", () => {
-    const texto = "a".repeat(200);
+    const texto = "a".repeat(190);
     const teclas = Array.from({ length: 200 }, (_, i) => (i < 10 ? "b" : "a"));
     const { estado } = digitar(cfg(texto), teclas);
     expect(metricas(estado).precisao).toBe(95);
@@ -153,7 +164,7 @@ describe("plausibilidade e reprodução (RF-012)", () => {
 
   it("reproduzir dá o mesmo resultado que aplicar toque a toque", () => {
     const config = cfg("a vaca zangada", { permiteBackspace: true });
-    const teclas = [..."a vacx", "Backspace", ..."a zangadq"];
+    const teclas = [..."a vacx", "Backspace", ..."a zangadqa"];
     const { estado, registro } = digitar(config, teclas, 120);
     const r = reproduzir(config, registro);
     expect(r.ok).toBe(true);

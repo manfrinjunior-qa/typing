@@ -374,6 +374,8 @@ select.entrada { appearance: auto; }
 .texto-licao__c--ok { color: var(--texto); }
 .texto-licao__c--erro { color: var(--erro); background: var(--erro-suave); border-radius: 4px; text-decoration: underline; text-decoration-thickness: 2px; }
 .texto-licao__c--cursor { background: var(--primaria-suave); border-radius: 4px; box-shadow: inset 0 -3px 0 var(--primaria); color: var(--primaria); }
+.texto-licao .texto-licao__c--travado, .aluno .texto-licao .texto-licao__c--travado { background: var(--erro); color: #fff; box-shadow: none; }
+.proxima-tecla--errada { color: var(--erro); font-weight: 600; }
 .texto-licao--oculto { filter: blur(10px); user-select: none; }
 .area-texto__rodape { border-top: 1px solid var(--borda); padding-top: 20px; display: flex; flex-wrap: wrap; gap: 24px; align-items: center; color: var(--texto-2); }
 .legenda { display: inline-flex; align-items: center; gap: 8px; }

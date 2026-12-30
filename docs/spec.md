@@ -190,8 +190,8 @@ Ver seção 9.
 - **Comportamento** (protótipo: imagem 2):
   - Mostra o texto em fonte monoespaçada, com três estados visuais: digitado corretamente, erro e restante. O cursor marca o próximo caractere.
   - O cronômetro começa no **primeiro toque**, não ao abrir a tela.
-  - Tecla errada: o caractere é marcado como erro e o cursor **avança** (premissa P-04). O erro é contado.
-  - Backspace: só funciona quando a lição permite. Se permitir, o cursor volta, mas o erro já contado **não** é descontado.
+  - Tecla errada: o caractere é marcado como erro e o cursor **trava** até a letra certa ser digitada, com o cronômetro correndo (P-04). Cada tecla errada conta um erro; tecla segurada conta uma vez.
+  - Backspace: só funciona quando a lição permite. Se permitir, o cursor volta; num erro, só limpa a marca. O erro já contado **não** é descontado.
   - Teclado virtual ABNT2: destaca as teclas em foco e a próxima tecla, e indica o dedo recomendado.
   - Teclas de controle (Tab, setas, atalhos do navegador) não contam como toque.
   - Pausar congela o cronômetro e esconde o texto. Reiniciar descarta a tentativa em andamento.
@@ -267,7 +267,7 @@ Ver seção 9.
 
 **Prática**
 - **AC-013** (RF-010) — DADO a tela de prática aberta QUANDO nenhuma tecla foi pressionada ENTÃO o cronômetro mostra 00:00.
-- **AC-014** (RF-010) — DADO o próximo caractere "m" QUANDO o aluno digita "n" ENTÃO o "m" é marcado como erro, o cursor avança e o contador de erros sobe em 1.
+- **AC-014** (RF-010) — DADO o próximo caractere "m" QUANDO o aluno digita "n" ENTÃO o "m" é marcado como erro, o cursor **fica no "m"** até a tecla certa, o contador de erros sobe em 1 e o tempo continua correndo.
 - **AC-015** (RF-010) — DADO uma lição com Backspace desligado QUANDO o aluno pressiona Backspace ENTÃO nada muda no texto nem nos números.
 - **AC-016** (RF-010) — DADO uma lição em andamento QUANDO a janela perde o foco ENTÃO a lição pausa e o cronômetro para.
 - **AC-017** (RF-011) — DADO 250 caracteres corretos em 60 s QUANDO a lição termina ENTÃO o PPM exibido e gravado é 50.
@@ -365,7 +365,7 @@ Nenhuma outra integração externa foi solicitada.
 | P-01 | PPM usa a convenção "1 palavra = 5 caracteres" |
 | P-02 | Regra das estrelas descrita em RF-013 |
 | P-03 | Layout de teclado ABNT2 e idioma pt-BR apenas |
-| P-04 | Erro avança o cursor (não trava até acertar) |
+| P-04 | Erro trava o cursor até acertar, com o tempo correndo (decisão do dono, 30/12/2026; antes o erro avançava) |
 | P-05 | Médias do painel usam as últimas 20 tentativas |
 | P-06 | Limite de plausibilidade: intervalo médio ≥ 20 ms entre toques |
 | P-07 | Link de recuperação de senha vale 60 minutos |

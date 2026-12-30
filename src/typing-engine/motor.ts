@@ -107,7 +107,14 @@ export function aplicar(estado: Estado, toque: Toque, config: Config): Estado {
 
   if (key === BACKSPACE) {
     // AC-015: sem permissão, Backspace não muda nada.
-    if (!config.permiteBackspace || estado.pos === 0) return estado;
+    if (!config.permiteBackspace) return estado;
+    // Travado num erro: apagar só limpa a marca, porque a letra errada não ocupou posição.
+    if (estado.marcas[estado.pos] === "erro") {
+      const marcas = estado.marcas.slice();
+      marcas[estado.pos] = null;
+      return { ...estado, marcas };
+    }
+    if (estado.pos === 0) return estado;
     const pos = estado.pos - 1;
     const marcas = estado.marcas.slice();
     const eraOk = marcas[pos] === "ok";
@@ -131,7 +138,8 @@ export function aplicar(estado: Estado, toque: Toque, config: Config): Estado {
 
   let proximo: Estado = {
     ...estado,
-    pos: estado.pos + 1,
+    // P-04: o cursor fica na letra até ela ser digitada certa; o tempo continua correndo
+    pos: estado.pos + (certo ? 1 : 0),
     marcas,
     toquesTotal: estado.toquesTotal + 1,
     toquesCorretos: estado.toquesCorretos + (certo ? 1 : 0),

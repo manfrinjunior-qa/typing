@@ -11,8 +11,8 @@ export const MODOS: Record<ModoIngles, string> = {
   DIGITAR: "Inglês + digitar tradução",
 };
 export const LIMITES_MUSICA = { linhas: 200, porLinha: 120, vocabulario: 5, vocabulo: 60 } as const;
-/** Pior caso de toques: todas as linhas cheias, com tradução. */
-export const MAX_TOQUES_MUSICA = LIMITES_MUSICA.linhas * LIMITES_MUSICA.porLinha * 2;
+/** Todas as linhas cheias, com tradução, e uma folga para os toques errados. */
+export const MAX_TOQUES_MUSICA = LIMITES_MUSICA.linhas * LIMITES_MUSICA.porLinha * 2.5;
 
 export type Dificuldade = keyof typeof DIFICULDADES;
 export type Idioma = keyof typeof IDIOMAS;

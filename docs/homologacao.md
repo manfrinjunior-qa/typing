@@ -22,7 +22,7 @@ Preencha **OK** ou **Falhou** e descreva o que aconteceu. Todos os critérios da
 | AC-011 | DADO uma lição publicada com tentativas QUANDO o dono altera o texto ENTÃO as tentativas antigas continuam mostrando o texto e as metas originais. |  |  |
 | AC-012 | DADO um DONO QUANDO conclui uma pré-visualização ENTÃO nenhuma tentativa é gravada. |  |  |
 | AC-013 | DADO a tela de prática aberta QUANDO nenhuma tecla foi pressionada ENTÃO o cronômetro mostra 00:00. |  |  |
-| AC-014 | DADO o próximo caractere "m" QUANDO o aluno digita "n" ENTÃO o "m" é marcado como erro, o cursor avança e o contador de erros sobe em 1. |  |  |
+| AC-014 | DADO o próximo caractere "m" QUANDO o aluno digita "n" ENTÃO o "m" é marcado como erro, o cursor **fica no "m"** até a tecla certa, o contador de erros sobe em 1 e o tempo continua correndo. |  |  |
 | AC-015 | DADO uma lição com Backspace desligado QUANDO o aluno pressiona Backspace ENTÃO nada muda no texto nem nos números. |  |  |
 | AC-016 | DADO uma lição em andamento QUANDO a janela perde o foco ENTÃO a lição pausa e o cronômetro para. |  |  |
 | AC-017 | DADO 250 caracteres corretos em 60 s QUANDO a lição termina ENTÃO o PPM exibido e gravado é 50. |  |  |

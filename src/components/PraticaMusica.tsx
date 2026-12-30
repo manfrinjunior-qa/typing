@@ -29,7 +29,7 @@ import {
   type ToqueCompacto,
 } from "@/typing-engine";
 import { Icone } from "./Icone";
-import { assinarPonteiro, ativoAgora, Caractere, dicaProximaTecla, ehSoToque, type Relogio } from "./praticaComum";
+import { assinarPonteiro, ativoAgora, Caractere, ehSoToque, ProximaTecla, type Relogio } from "./praticaComum";
 import { ResultadoMusica } from "./ResultadoMusica";
 import { LegendaDedos } from "./TeclaCor";
 import { TecladoVirtual } from "./TecladoVirtual";
@@ -203,6 +203,7 @@ function Praticando({ inicio: dados, voltarPara, rotuloVoltar }: Props) {
       return;
     }
     e.preventDefault();
+    if (e.repeat) return; // tecla segurada conta uma vez
     const antes = sessaoRef.current;
     const r = relogio.current;
     if (!antes.atual || r.pausadoDesde !== null) return;
@@ -406,9 +407,7 @@ function Praticando({ inicio: dados, voltarPara, rotuloVoltar }: Props) {
                 </ol>
 
                 <div className="area-texto__rodape">
-                  <span>
-                    Próxima tecla: <strong style={{ fontFamily: "var(--fonte-mono)" }}>{dicaProximaTecla(proximo)}</strong>
-                  </span>
+                  <ProximaTecla c={proximo} travado={sessao.atual?.marcas[sessao.atual.pos] === "erro"} />
                   {musica.semAcento && <span className="legenda">Acentos são opcionais</span>}
                 </div>
 

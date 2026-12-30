@@ -96,20 +96,20 @@ describe("registro de tentativas (RF-012)", () => {
 
   it("reprovar (precisão abaixo da meta) não libera", async () => {
     const { aluno, l1 } = await cenario();
-    const registro: Array<[number, string]> = [[0, "a"], [200, "x"], [400, "c"], [600, "d"], [800, "e"]];
+    const registro: Array<[number, string]> = [[0, "a"], [200, "x"], [400, "b"], [600, "c"], [800, "d"], [1000, "e"]];
     const r = await json(await enviar(aluno.cookie, { id: randomUUID(), licaoId: l1.id, variacao: 0, registro }));
-    expect(r.tentativa).toMatchObject({ aprovada: false, precisao: 80, estrelas: 0, errosPorTecla: { b: { x: 1 } } });
+    expect(r.tentativa).toMatchObject({ aprovada: false, precisao: 83.3, estrelas: 0, errosPorTecla: { b: { x: 1 } } });
     expect(r.liberou.licoes).toEqual([]);
   });
 
   it("AC-026: meta 35/95 com 41/97 → 2 estrelas", async () => {
     const aluno = await criarUsuario("ALUNO");
     const n = await criarNivel(1);
-    const texto = "a".repeat(100);
+    const texto = "a".repeat(97);
     const l = await criarLicao(n.id, 1, { conteudo: texto, metaPpm: 35, metaPrecisao: 95 });
     // 100 toques, 3 errados → 97%; 97 corretos em t = 97/5/41 min ≈ 28390 ms → 41 PPM
     const dur = Math.round((97 / 5 / 41) * 60000);
-    const registro: Array<[number, string]> = [...texto].map((_, i) => [Math.round((i * dur) / 99), i < 3 ? "b" : "a"]);
+    const registro: Array<[number, string]> = Array.from({ length: 100 }, (_, i) => [Math.round((i * dur) / 99), i < 3 ? "b" : "a"]);
     const r = await json(await enviar(aluno.cookie, { id: randomUUID(), licaoId: l.id, variacao: 0, registro }));
     expect(Math.round(r.tentativa.ppm)).toBe(41);
     expect(r.tentativa.precisao).toBe(97);
@@ -170,7 +170,7 @@ describe("resultado (RF-013) e isolamento entre alunos", () => {
     const teclas = await criarLicao(n.id, 1, { tipo: "TECLAS", conteudo: "cv", teclasFoco: ["c", "v"], exigeAnterior: false });
     const l = await criarLicao(n.id, 2, { conteudo: "ccccc", metaPpm: 1, metaPrecisao: 0, exigeAnterior: false });
     const id = randomUUID();
-    const registro: Array<[number, string]> = [[0, "v"], [200, "v"], [400, "c"], [600, "c"], [800, "c"]];
+    const registro: Array<[number, string]> = [[0, "v"], [200, "v"], ...registroPerfeito("ccccc").map(([t, k]): [number, string] => [t + 400, k])];
     await enviar(aluno.cookie, { id, licaoId: l.id, variacao: 0, registro });
     const d = await json(await getTentativa(requisicao("GET", "/x", { cookie: aluno.cookie }), ctx({ id })));
     expect(d.teclasReforco).toEqual([{ tecla: "c", erros: 2, trocouPor: "v" }]);

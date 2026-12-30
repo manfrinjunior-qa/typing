@@ -16,7 +16,7 @@ export function ativoAgora(r: Relogio, agora = performance.now()): number {
 
 export const Caractere = memo(function Caractere({ c, marca, cursor }: { c: string; marca: Marca; cursor: boolean }) {
   const classe = cursor
-    ? "texto-licao__c texto-licao__c--cursor"
+    ? `texto-licao__c texto-licao__c--cursor ${marca === "erro" ? "texto-licao__c--travado" : ""}`
     : marca === "ok"
       ? "texto-licao__c texto-licao__c--ok"
       : marca === "erro"
@@ -40,7 +40,7 @@ function nomeTecla(c: string): string {
   return c.toUpperCase() === c && c.toLowerCase() !== c ? `${c} (com Shift)` : c.toUpperCase();
 }
 
-export function dicaProximaTecla(c: string | null): string {
+function dicaProximaTecla(c: string | null): string {
   if (c === null) return "";
   const passos = passosPara(c);
   if (!passos) return nomeTecla(c);
@@ -48,4 +48,19 @@ export function dicaProximaTecla(c: string | null): string {
   const morta = passos.length > 1 ? passos[0]! : null;
   const acento = morta ? `acento ${morta.shift ? morta.tecla.shift : morta.tecla.normal} e depois ` : "";
   return `${acento}${nomeTecla(c)} — ${NOME_DEDO[ultimo.tecla.dedo]}`;
+}
+
+/** Orientação abaixo do texto; numa letra errada, avisa que o cursor espera a certa (P-04). */
+export function ProximaTecla({ c, travado }: { c: string | null; travado: boolean }) {
+  const dica = dicaProximaTecla(c);
+  return (
+    <span>
+      <span className={travado ? "proxima-tecla--errada" : undefined}>
+        {travado ? "Tecla errada. Digite" : "Próxima tecla"}: <strong style={{ fontFamily: "var(--fonte-mono)" }}>{dica}</strong>
+      </span>
+      <span className="sr-only" role="alert">
+        {travado && `Tecla errada. Digite ${dica}`}
+      </span>
+    </span>
+  );
 }
